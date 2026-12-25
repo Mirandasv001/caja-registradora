@@ -30,10 +30,14 @@ namespace CajaRegistradora.Controles
         // Controles panel Carrito
         private DataGridView dgvCarrito = null!;
         private Panel cajaTotales = null!;
+        private Label lblTotalesHeader = null!;
+        private Panel lineHeader = null!;
         private Label lblTotalTitulo = null!;
         private Label lblTotalMonto = null!;
+        private Panel lineTotal = null!;
         private Label lblPagaCon = null!;
         private TextBox txtPagaCon = null!;
+        private Panel lineAgr = null!;
         private Label lblVueltoTitulo = null!;
         private Label lblVueltoMonto = null!;
         private Label lblFalta = null!;
@@ -42,6 +46,7 @@ namespace CajaRegistradora.Controles
         private Button btnCobrar = null!;
         private Button btnLimpiarCarrito = null!;
         private Button btnAgregarProducto = null!;
+        private Button btnAgrMas = null!;
         private readonly Button[] _btnPagaRapida = new Button[5];
         private TextBox txtAgregado = null!;
         private Label lblAgregado = null!;
@@ -220,16 +225,29 @@ namespace CajaRegistradora.Controles
             // ══════════════════════════════════════════════════════════════
             cajaTotales = new Panel
             {
-                BackColor = EstiloUI.FondoClaro,
+                BackColor = EstiloUI.Blanco,
                 BorderStyle = BorderStyle.FixedSingle
             };
             panelCarrito.Controls.Add(cajaTotales);
 
+            lblTotalesHeader = new Label
+            {
+                Text = "TOTALES",
+                Font = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0x47, 0x55, 0x69),
+                AutoSize = false,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            cajaTotales.Controls.Add(lblTotalesHeader);
+
+            lineHeader = new Panel { BackColor = Color.FromArgb(0xE2, 0xE8, 0xF0) };
+            cajaTotales.Controls.Add(lineHeader);
+
             lblTotalTitulo = new Label
             {
                 Text = "TOTAL A PAGAR:",
-                Font = EstiloUI.TituloSeccion(),
-                ForeColor = EstiloUI.FondoOscuro,
+                Font = new Font(EstiloUI.FuenteBase, 13f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft
             };
@@ -238,17 +256,21 @@ namespace CajaRegistradora.Controles
             lblTotalMonto = new Label
             {
                 Text = "$0.00",
-                Font = EstiloUI.TextoGrande(),
-                ForeColor = EstiloUI.VerdeExito,
+                Font = new Font(EstiloUI.FuenteBase, 17f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0x16, 0xA3, 0x4A),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleRight
             };
             cajaTotales.Controls.Add(lblTotalMonto);
 
+            lineTotal = new Panel { BackColor = Color.FromArgb(0xE2, 0xE8, 0xF0) };
+            cajaTotales.Controls.Add(lineTotal);
+
             lblPagaCon = new Label
             {
                 Text = "Paga con:",
-                Font = EstiloUI.Etiqueta(),
+                Font = new Font(EstiloUI.FuenteBase, 10.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft
             };
@@ -256,14 +278,56 @@ namespace CajaRegistradora.Controles
 
             txtPagaCon = new TextBox();
             EstiloUI.EstilizarEntrada(txtPagaCon);
+            txtPagaCon.Font = new Font(EstiloUI.FuenteBase, 11f, FontStyle.Regular);
             EstiloUI.EstablecerPlaceholder(txtPagaCon, "0.00");
             cajaTotales.Controls.Add(txtPagaCon);
+
+            // ═════════════════════════════════════════════════════════════
+            // Envase / Agregado (dentro de cajaTotales)
+            // ═════════════════════════════════════════════════════════════
+            lblAgregado = new Label
+            {
+                Text = "Envase / Agrado (opcional)",
+                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Regular),
+                ForeColor = Color.FromArgb(0x33, 0x41, 0x55),
+                AutoSize = false,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            cajaTotales.Controls.Add(lblAgregado);
+
+            txtAgregado = new TextBox { Text = "0.00" };
+            EstiloUI.EstilizarEntrada(txtAgregado);
+            txtAgregado.Font = new Font(EstiloUI.FuenteBase, 10.5f, FontStyle.Regular);
+            txtAgregado.TextChanged += (_, _) => RecalcularTotalConAgregado();
+            cajaTotales.Controls.Add(txtAgregado);
+
+            btnAgrMas = new Button
+            {
+                Text = "+$0.10",
+                Cursor = Cursors.Hand,
+                BackColor = EstiloUI.Blanco,
+                ForeColor = EstiloUI.FondoOscuro,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
+            };
+            btnAgrMas.FlatAppearance.BorderSize = 1;
+            btnAgrMas.FlatAppearance.BorderColor = Color.FromArgb(0xCB, 0xD5, 0xE1);
+            btnAgrMas.Click += (_, _) =>
+            {
+                if (decimal.TryParse(txtAgregado.Text.Replace("$", "").Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal val) ||
+                    decimal.TryParse(txtAgregado.Text.Replace("$", "").Trim(), NumberStyles.Any, CultureInfo.CurrentCulture, out val))
+                    txtAgregado.Text = (val + 0.10m).ToString("0.00", CultureInfo.InvariantCulture);
+            };
+            cajaTotales.Controls.Add(btnAgrMas);
+
+            lineAgr = new Panel { BackColor = Color.FromArgb(0xE2, 0xE8, 0xF0) };
+            cajaTotales.Controls.Add(lineAgr);
 
             lblVueltoTitulo = new Label
             {
                 Text = "Vuelto:",
-                Font = EstiloUI.TextoGrande(),
-                ForeColor = EstiloUI.VerdeExito,
+                Font = new Font(EstiloUI.FuenteBase, 14f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft
             };
@@ -272,59 +336,17 @@ namespace CajaRegistradora.Controles
             lblVueltoMonto = new Label
             {
                 Text = "$0.00",
-                Font = EstiloUI.TextoGrande(),
-                ForeColor = EstiloUI.VerdeExito,
+                Font = new Font(EstiloUI.FuenteBase, 17f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0x16, 0xA3, 0x4A),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleRight
             };
             cajaTotales.Controls.Add(lblVueltoMonto);
 
-            // ═════════════════════════════════════════════════════════════
-            // Envase / Agregado (dentro de cajaTotales)
-            // ═════════════════════════════════════════════════════════════
-            lblAgregado = new Label
-            {
-                Text = "Envase / Agrado (opcional)",
-                Font = EstiloUI.Etiqueta(),
-                AutoSize = true,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Location = new Point(15, 162)
-            };
-            cajaTotales.Controls.Add(lblAgregado);
-
-            txtAgregado = new TextBox
-            {
-                Location = new Point(lblAgregado.Right + 10, 162),
-                Size = new Size(100, 27),
-                Text = "0.00"
-            };
-            EstiloUI.EstilizarEntrada(txtAgregado);
-            txtAgregado.TextChanged += (_, _) => RecalcularTotalConAgregado();
-            cajaTotales.Controls.Add(txtAgregado);
-
-            var btnAgrMas = new Button
-            {
-                Text = "+$0.10",
-                Size = new Size(68, 27),
-                Cursor = Cursors.Hand,
-                BackColor = EstiloUI.Blanco,
-                ForeColor = EstiloUI.FondoOscuro,
-                FlatStyle = FlatStyle.Flat,
-                Font = EstiloUI.Etiqueta()
-            };
-            btnAgrMas.FlatAppearance.BorderSize = 0;
-            btnAgrMas.Click += (_, _) =>
-            {
-                if (decimal.TryParse(txtAgregado.Text.Replace("$", "").Trim(), NumberStyles.Any, null, out decimal val))
-                    txtAgregado.Text = (val + 0.10m).ToString("0.00");
-            };
-            btnAgrMas.Location = new Point(txtAgregado.Right + 10, 162);
-            cajaTotales.Controls.Add(btnAgrMas);
-
             lblFalta = new Label
             {
                 Text = "Falta: $0.00",
-                Font = EstiloUI.TextoGrande(),
+                Font = new Font(EstiloUI.FuenteBase, 15f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0xC6, 0x28, 0x28),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleRight,
@@ -333,7 +355,7 @@ namespace CajaRegistradora.Controles
             cajaTotales.Controls.Add(lblFalta);
 
             // ══════════════════════════════════════════════════════════════
-            // Botones acciones (dentro de panelCarrito, debajo de cajaTotales)
+            // Botones acciones (dentro de cajaTotales, anclados al fondo)
             // ══════════════════════════════════════════════════════════════
             btnCobrar = new Button
             {
@@ -342,19 +364,23 @@ namespace CajaRegistradora.Controles
                 BackColor = Color.FromArgb(0x16, 0xA3, 0x4A),
                 ForeColor = EstiloUI.Blanco,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font(EstiloUI.FuenteBase, 12f, FontStyle.Bold)
+                Font = new Font(EstiloUI.FuenteBase, 11f, FontStyle.Bold)
             };
             btnCobrar.FlatAppearance.BorderSize = 0;
-            btnCobrar.Click += BtnCobrar_Click;
-            panelCarrito.Controls.Add(btnCobrar);
+            cajaTotales.Controls.Add(btnCobrar);
 
             btnLimpiarCarrito = new Button
             {
                 Text = "Limpiar Carrito",
-                Cursor = Cursors.Hand
+                Cursor = Cursors.Hand,
+                BackColor = Color.FromArgb(0xF1, 0xF5, 0xF9),
+                ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A),
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold)
             };
-            EstiloUI.EstilizarBotonSecundario(btnLimpiarCarrito);
-            panelCarrito.Controls.Add(btnLimpiarCarrito);
+            btnLimpiarCarrito.FlatAppearance.BorderSize = 1;
+            btnLimpiarCarrito.FlatAppearance.BorderColor = Color.FromArgb(0xCB, 0xD5, 0xE1);
+            cajaTotales.Controls.Add(btnLimpiarCarrito);
 
             // Botones rápidos de pago (debajo de Paga con)
             string[] montosRapidos = { "$5", "$10", "$20", "$50", "Exacto" };
@@ -445,184 +471,118 @@ namespace CajaRegistradora.Controles
                 lblTituloDer.Size = new Size(anchoInternoDer, 30);
             }
 
+            // Distribución proporcional entre carrito y caja de totales (sin huecos vacíos)
+            int altoDisponibleDer = panelCarrito.ClientSize.Height - 48 - pad;
+            int gapCarritoTotales = 14;
+            int altoCajaTotales = Math.Clamp((int)(altoDisponibleDer * 0.58), 375, 455);
+            int altoDgvCarrito = Math.Max(140, altoDisponibleDer - altoCajaTotales - gapCarritoTotales);
+            altoCajaTotales = Math.Max(360, altoDisponibleDer - altoDgvCarrito - gapCarritoTotales);
+
             dgvCarrito.Location = new Point(pad, 48);
-            dgvCarrito.Size = new Size(anchoInternoDer, 220);
+            dgvCarrito.Size = new Size(anchoInternoDer, altoDgvCarrito);
 
             // --- Caja de Totales ---
-            cajaTotales.Location = new Point(pad, 280);
+            cajaTotales.Location = new Point(pad, dgvCarrito.Bottom + gapCarritoTotales);
             cajaTotales.Width = anchoInternoDer;
-            cajaTotales.Height = panelCarrito.ClientSize.Height - cajaTotales.Top - 12;
-            cajaTotales.BackColor = Color.FromArgb(0xFF, 0xFF, 0xFF);
-            cajaTotales.BorderStyle = BorderStyle.FixedSingle;
+            cajaTotales.Height = altoCajaTotales;
 
-            int pad2 = 20;
-            int w = cajaTotales.ClientSize.Width - (pad2 * 2);
+            int padX = 22;
+            int padY = 16;
+            int w = cajaTotales.ClientSize.Width - (padX * 2);
+            int h = cajaTotales.ClientSize.Height;
 
-            // Bloque 1: Encabezado de sección (Top = 14)
-            var lblTotalesHeader = new Label
-            {
-                Text = "TOTALES",
-                Location = new Point(pad2, 14),
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(0x47, 0x55, 0x69)
-            };
-            cajaTotales.Controls.Add(lblTotalesHeader);
+            // Espaciado vertical dinámico para repartir el aire de forma uniforme
+            int altoContenidoBase = 18 + 1 + 34 + 1 + 32 + 38 + 32 + 1 + 34 + 46 + 36;
+            int gapY = Math.Clamp((h - (padY * 2) - altoContenidoBase) / 8, 8, 22);
 
-            var lineHeader = new Panel
-            {
-                Location = new Point(pad2, 36),
-                Size = new Size(w, 1),
-                BackColor = Color.FromArgb(0xE2, 0xE8, 0xF0)
-            };
-            cajaTotales.Controls.Add(lineHeader);
+            int y = padY;
 
-            // Fila TOTAL A PAGAR (Top = 48)
-            lblTotalTitulo.Location = new Point(pad2, 48);
-            lblTotalTitulo.Size = new Size(200, 24);
-            lblTotalTitulo.AutoSize = true;
-            lblTotalTitulo.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
-            lblTotalTitulo.ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A);
-            lblTotalTitulo.TextAlign = ContentAlignment.MiddleLeft;
+            // Bloque 1: Encabezado de sección
+            lblTotalesHeader.Location = new Point(padX, y);
+            lblTotalesHeader.Size = new Size(w, 18);
+            y = lblTotalesHeader.Bottom + 6;
 
-            lblTotalMonto.Text = lblTotalMonto.Text; // fuerza refresco
-            lblTotalMonto.AutoSize = true;
-            lblTotalMonto.Font = new Font("Segoe UI", 17f, FontStyle.Bold);
-            lblTotalMonto.ForeColor = Color.FromArgb(0x16, 0xA3, 0x4A);
-            lblTotalMonto.TextAlign = ContentAlignment.MiddleRight;
-            lblTotalMonto.Location = new Point(pad2 + w - lblTotalMonto.Width, 48);
-            lblTotalMonto.Top = 48;
+            lineHeader.Location = new Point(padX, y);
+            lineHeader.Size = new Size(w, 1);
+            y = lineHeader.Bottom + gapY;
 
-            var lineTotal = new Panel
-            {
-                Location = new Point(pad2, 90),
-                Size = new Size(w, 1),
-                BackColor = Color.FromArgb(0xE2, 0xE8, 0xF0)
-            };
-            cajaTotales.Controls.Add(lineTotal);
+            // Bloque 2: TOTAL A PAGAR
+            int mitadIzq = (int)(w * 0.55);
+            lblTotalTitulo.Location = new Point(padX, y);
+            lblTotalTitulo.Size = new Size(mitadIzq, 34);
 
-            // Fila Paga con (Top = 108)
-            lblPagaCon.Location = new Point(pad2, 108);
-            lblPagaCon.Size = new Size(90, 22);
-            lblPagaCon.AutoSize = true;
-            lblPagaCon.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
-            lblPagaCon.ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A);
-            lblPagaCon.TextAlign = ContentAlignment.MiddleLeft;
+            lblTotalMonto.Location = new Point(padX + mitadIzq, y);
+            lblTotalMonto.Size = new Size(w - mitadIzq, 34);
+            y = lblTotalTitulo.Bottom + gapY;
 
-            txtPagaCon.Left = lblPagaCon.Right + 12;
-            txtPagaCon.Top = 108;
-            txtPagaCon.Size = new Size(115, 30);
-            txtPagaCon.Font = new Font("Segoe UI", 11f, FontStyle.Regular);
+            lineTotal.Location = new Point(padX, y);
+            lineTotal.Size = new Size(w, 1);
+            y = lineTotal.Bottom + gapY;
 
-            // Fila de botones rápidos (Top = 152)
-            int btnRapidoY = 152;
-            int btnRapidoGap = 8;
-            int btnRapidoAncho = (w - (btnRapidoGap * 4)) / _btnPagaRapida.Length;
-            int btnRapidoX = pad2;
+            // Bloque 3: Paga con (label a la izquierda, input alineado limpio)
+            int anchoLabelCampo = 190;
+            lblPagaCon.Location = new Point(padX, y);
+            lblPagaCon.Size = new Size(anchoLabelCampo, 32);
+
+            txtPagaCon.Location = new Point(padX + anchoLabelCampo + 8, y + 2);
+            txtPagaCon.Size = new Size(Math.Min(140, w - anchoLabelCampo - 8), 28);
+            y = lblPagaCon.Bottom + gapY;
+
+            // Bloque 4: Botones rápidos de pago distribuidos en todo el ancho
+            int btnRapidoGap = 10;
+            int btnRapidoAncho = (w - (btnRapidoGap * (_btnPagaRapida.Length - 1))) / _btnPagaRapida.Length;
+            int btnRapidoX = padX;
             for (int i = 0; i < _btnPagaRapida.Length; i++)
             {
-                _btnPagaRapida[i].Location = new Point(btnRapidoX, btnRapidoY);
-                _btnPagaRapida[i].Size = new Size(btnRapidoAncho, 36);
-                _btnPagaRapida[i].Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+                int anchoActual = (i == _btnPagaRapida.Length - 1) ? (padX + w - btnRapidoX) : btnRapidoAncho;
+                _btnPagaRapida[i].Location = new Point(btnRapidoX, y);
+                _btnPagaRapida[i].Size = new Size(anchoActual, 38);
+                _btnPagaRapida[i].Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold);
                 _btnPagaRapida[i].BackColor = EstiloUI.Blanco;
                 _btnPagaRapida[i].ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A);
                 _btnPagaRapida[i].FlatStyle = FlatStyle.Flat;
                 _btnPagaRapida[i].FlatAppearance.BorderSize = 1;
                 _btnPagaRapida[i].FlatAppearance.BorderColor = Color.FromArgb(0xCB, 0xD5, 0xE1);
-                btnRapidoX += btnRapidoAncho + btnRapidoGap;
+                btnRapidoX += anchoActual + btnRapidoGap;
             }
+            y += 38 + gapY;
 
-            // Fila Envase / Agrado (Top = 204)
-            int btnAgrY = 204;
-            lblAgregado.Location = new Point(pad2, btnAgrY);
-            lblAgregado.Size = new Size(200, 22);
-            lblAgregado.AutoSize = true;
-            lblAgregado.Font = new Font("Segoe UI", 10f, FontStyle.Regular);
-            lblAgregado.ForeColor = Color.FromArgb(0x33, 0x41, 0x55);
-            lblAgregado.TextAlign = ContentAlignment.MiddleLeft;
+            // Bloque 5: Envase / Agrado (alineado verticalmente con Paga con)
+            int anchoBtnMas = 82;
+            lblAgregado.Location = new Point(padX, y);
+            lblAgregado.Size = new Size(anchoLabelCampo, 32);
 
-            txtAgregado.Left = lblAgregado.Right + 10;
-            txtAgregado.Top = btnAgrY;
-            txtAgregado.Size = new Size(85, 30);
-            txtAgregado.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
+            int anchoTxtAgr = Math.Clamp(w - anchoLabelCampo - anchoBtnMas - 20, 75, 140);
+            txtAgregado.Location = new Point(padX + anchoLabelCampo + 8, y + 2);
+            txtAgregado.Size = new Size(anchoTxtAgr, 28);
 
-            var btnAgrMas = cajaTotales.Controls.OfType<Button>().FirstOrDefault(b => b.Text == "+$0.10");
-            if (btnAgrMas != null)
-            {
-                btnAgrMas.Location = new Point(pad2 + w - 76, btnAgrY);
-                btnAgrMas.Size = new Size(76, 32);
-                btnAgrMas.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-                btnAgrMas.BackColor = EstiloUI.Blanco;
-                btnAgrMas.ForeColor = EstiloUI.FondoOscuro;
-                btnAgrMas.FlatStyle = FlatStyle.Flat;
-                btnAgrMas.FlatAppearance.BorderSize = 1;
-                btnAgrMas.FlatAppearance.BorderColor = Color.FromArgb(0xCB, 0xD5, 0xE1);
-            }
+            btnAgrMas.Location = new Point(padX + w - anchoBtnMas, y);
+            btnAgrMas.Size = new Size(anchoBtnMas, 32);
+            y = lblAgregado.Bottom + gapY;
 
-            var lineAgr = new Panel
-            {
-                Location = new Point(pad2, 248),
-                Size = new Size(w, 1),
-                BackColor = Color.FromArgb(0xE2, 0xE8, 0xF0)
-            };
-            cajaTotales.Controls.Add(lineAgr);
+            lineAgr.Location = new Point(padX, y);
+            lineAgr.Size = new Size(w, 1);
+            y = lineAgr.Bottom + gapY;
 
-            // Fila Vuelto (Top = 262)
-            int btnVueltoY = 262;
-            lblVueltoTitulo.Location = new Point(pad2, btnVueltoY);
-            lblVueltoTitulo.Size = new Size(200, 24);
-            lblVueltoTitulo.AutoSize = true;
-            lblVueltoTitulo.Font = new Font("Segoe UI", 14f, FontStyle.Bold);
-            lblVueltoTitulo.ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A);
-            lblVueltoTitulo.TextAlign = ContentAlignment.MiddleLeft;
+            // Bloque 6: Vuelto / Falta
+            lblVueltoTitulo.Location = new Point(padX, y);
+            lblVueltoTitulo.Size = new Size(130, 34);
 
-            lblVueltoMonto.AutoSize = true;
-            lblVueltoMonto.Font = new Font("Segoe UI", 17f, FontStyle.Bold);
-            lblVueltoMonto.ForeColor = Color.FromArgb(0x16, 0xA3, 0x4A);
-            lblVueltoMonto.TextAlign = ContentAlignment.MiddleRight;
-            lblVueltoMonto.Location = new Point(pad2 + w - lblVueltoMonto.Width, btnVueltoY);
-            lblVueltoMonto.Top = btnVueltoY;
+            lblVueltoMonto.Location = new Point(padX + 130, y);
+            lblVueltoMonto.Size = new Size(w - 130, 34);
 
-            lblFalta.Location = new Point(pad2 + w - lblFalta.Width, btnVueltoY);
-            lblFalta.Top = btnVueltoY;
-            lblFalta.Size = new Size(145, 30);
+            lblFalta.Location = new Point(padX + 130, y);
+            lblFalta.Size = new Size(w - 130, 34);
 
-            // Botones de acción (anclados al fondo)
-            btnCobrar.Parent = cajaTotales;
-            btnCobrar.Location = new Point(pad2, 310);
-            btnCobrar.Size = new Size(w, 44);
-            btnCobrar.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
-            btnCobrar.BackColor = Color.FromArgb(0x16, 0xA3, 0x4A);
-            btnCobrar.ForeColor = EstiloUI.Blanco;
-            btnCobrar.FlatStyle = FlatStyle.Flat;
-            btnCobrar.FlatAppearance.BorderSize = 0;
-            btnCobrar.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            btnCobrar.BringToFront();
+            // Bloque 7: Botones de acción anclados al fondo con margen uniforme
+            int btnLimpiarTop = Math.Max(lblVueltoTitulo.Bottom + gapY + 56, h - padY - 36);
+            int btnCobrarTop = btnLimpiarTop - 10 - 46;
 
-            btnLimpiarCarrito.Parent = cajaTotales;
-            btnLimpiarCarrito.Location = new Point(pad2, 362);
-            btnLimpiarCarrito.Size = new Size(w, 34);
-            btnLimpiarCarrito.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
-            btnLimpiarCarrito.BackColor = Color.FromArgb(0xF1, 0xF5, 0xF9);
-            btnLimpiarCarrito.ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A);
-            btnLimpiarCarrito.FlatStyle = FlatStyle.Flat;
-            btnLimpiarCarrito.FlatAppearance.BorderSize = 1;
-            btnLimpiarCarrito.FlatAppearance.BorderColor = Color.FromArgb(0xCB, 0xD5, 0xE1);
-            btnLimpiarCarrito.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            btnLimpiarCarrito.BringToFront();
+            btnCobrar.Location = new Point(padX, btnCobrarTop);
+            btnCobrar.Size = new Size(w, 46);
 
-            // BringToFront de etiquetas y textbox para evitar recortes por Z-order
-            lblTotalTitulo.BringToFront();
-            lblTotalMonto.BringToFront();
-            lblPagaCon.BringToFront();
-            txtPagaCon.BringToFront();
-            lblAgregado.BringToFront();
-            txtAgregado.BringToFront();
-            lblVueltoTitulo.BringToFront();
-            lblVueltoMonto.BringToFront();
-            lblFalta.BringToFront();
-            btnCobrar.BringToFront();
-            btnLimpiarCarrito.BringToFront();
+            btnLimpiarCarrito.Location = new Point(padX, btnLimpiarTop);
+            btnLimpiarCarrito.Size = new Size(w, 36);
         }
 
         public void Actualizar()
@@ -729,14 +689,12 @@ namespace CajaRegistradora.Controles
         private void RefrescarCarrito()
         {
             dgvCarrito.Rows.Clear();
-            decimal total = 0;
             foreach (var l in _carrito)
             {
                 int fila = dgvCarrito.Rows.Add(l.Codigo, l.Producto, l.PrecioUnitario.ToString("C2"), l.Cantidad, l.Subtotal.ToString("C2"), "Quitar");
                 dgvCarrito.Rows[fila].Cells["PrecioUnitario"].Value = l.PrecioUnitario;
-                total += l.Subtotal;
             }
-            lblTotalMonto.Text = total.ToString("C2", new CultureInfo("es-MX"));
+            lblTotalMonto.Text = ObtenerTotalFinal().ToString("C2", new CultureInfo("es-MX"));
             CalcularVuelto();
         }
 
@@ -750,6 +708,13 @@ namespace CajaRegistradora.Controles
             return subtotal + agregado;
         }
 
+        private static bool IntentarParsearMonto(string? texto, out decimal valor)
+        {
+            string limpio = (texto ?? "").Replace("$", "").Trim();
+            return decimal.TryParse(limpio, NumberStyles.Any, CultureInfo.InvariantCulture, out valor) ||
+                   decimal.TryParse(limpio, NumberStyles.Any, CultureInfo.CurrentCulture, out valor);
+        }
+
         private void CalcularVuelto()
         {
             if (txtPagaCon == null || lblVueltoMonto == null || lblFalta == null || btnCobrar == null) return;
@@ -759,14 +724,16 @@ namespace CajaRegistradora.Controles
             {
                 lblVueltoMonto.Text = "$0.00";
                 lblVueltoMonto.ForeColor = EstiloUI.VerdeExito;
+                lblVueltoMonto.Visible = true;
                 lblFalta.Visible = false;
                 btnCobrar.Enabled = _carrito.Count > 0;
                 return;
             }
 
-            if (!decimal.TryParse(txtPagaCon.Text.Trim(), NumberStyles.Any, null, out decimal pagacon))
+            if (!IntentarParsearMonto(txtPagaCon.Text, out decimal pagacon))
             {
                 lblVueltoMonto.Text = "$0.00";
+                lblVueltoMonto.Visible = true;
                 lblFalta.Visible = false;
                 btnCobrar.Enabled = false;
                 return;
@@ -777,12 +744,14 @@ namespace CajaRegistradora.Controles
                 decimal vuelto = pagacon - total;
                 lblVueltoMonto.Text = vuelto.ToString("C2", new CultureInfo("es-MX"));
                 lblVueltoMonto.ForeColor = EstiloUI.VerdeExito;
+                lblVueltoMonto.Visible = true;
                 lblFalta.Visible = false;
                 btnCobrar.Enabled = true;
             }
             else
             {
                 lblVueltoMonto.Text = "$0.00";
+                lblVueltoMonto.Visible = false;
                 lblFalta.Text = $"Falta: {(total - pagacon).ToString("C2", new CultureInfo("es-MX"))}";
                 lblFalta.Visible = true;
                 btnCobrar.Enabled = false;
@@ -969,7 +938,7 @@ namespace CajaRegistradora.Controles
             if (!string.IsNullOrWhiteSpace(txtAgregado.Text))
                 decimal.TryParse(txtAgregado.Text.Replace("$", "").Trim(), NumberStyles.Any, null, out agregado);
             decimal total = subtotal + agregado;
-            if (!decimal.TryParse(txtPagaCon.Text.Trim(), NumberStyles.Any, null, out decimal pagacon) || pagacon < total) return;
+            if (!IntentarParsearMonto(txtPagaCon.Text, out decimal pagacon) || pagacon < total) return;
 
             decimal vuelto = pagacon - total;
 

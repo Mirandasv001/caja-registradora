@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using CajaRegistradora.Controles;
 
@@ -20,6 +21,8 @@ namespace CajaRegistradora.Vistas
         private Button btnCerrar = null!;
         private Label lblUsuario = null!;
         private Label lblApp = null!;
+        private Panel panelMarcoLogo = null!;
+        private PictureBox picLogo = null!;
 
         private UcCaja? _vistaCaja;
         private UcProductos? _vistaProductos;
@@ -67,7 +70,8 @@ namespace CajaRegistradora.Vistas
                 Font = EstiloUI.Etiqueta(),
                 ForeColor = Color.LightGray,
                 AutoSize = false,
-                TextAlign = ContentAlignment.MiddleLeft
+                TextAlign = ContentAlignment.MiddleLeft,
+                Visible = false
             };
 
             btnCerrar = new Button
@@ -98,9 +102,31 @@ namespace CajaRegistradora.Vistas
             Controls.Add(panelHeader);
             Controls.Add(panelContenedor);
 
-            // Agregar al header
-            panelHeader.Controls.Add(lblApp);
-            panelHeader.Controls.Add(lblUsuario);
+            // Marco y logo en el menú lateral
+            panelMarcoLogo = new Panel
+            {
+                BackColor = Color.FromArgb(0x23, 0x35, 0x4E),
+                Padding = new Padding(4)
+            };
+            panelMarcoLogo.Paint += (_, e) =>
+            {
+                using var pen = new Pen(Color.FromArgb(0x4A, 0x62, 0x82), 1f);
+                e.Graphics.DrawRectangle(pen, 0, 0, panelMarcoLogo.Width - 1, panelMarcoLogo.Height - 1);
+            };
+
+            picLogo = new PictureBox
+            {
+                Dock = DockStyle.Fill,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Color.FromArgb(0x1E, 0x29, 0x3B)
+            };
+            panelMarcoLogo.Controls.Add(picLogo);
+            CargarLogo();
+
+            // Agregar al menú lateral (título y logo arriba de los botones)
+            panelMenu.Controls.Add(lblApp);
+            panelMenu.Controls.Add(panelMarcoLogo);
+            panelMenu.Controls.Add(lblUsuario);
 
             // Agregar al menú
             panelMenu.Controls.Add(btnCaja);
@@ -124,49 +150,58 @@ namespace CajaRegistradora.Vistas
             panelHeader.Width = this.ClientSize.Width - panelMenu.Width;
             panelHeader.Height = 60;
 
-            // Labels del header
-            lblApp.Left = 16;
-            lblApp.Top = 10;
-            lblApp.Width = panelHeader.Width - btnCerrar.Width - 40;
-            lblApp.Height = 28;
+            // Título de la app en el menú lateral (arriba del logo)
+            lblApp.Text = "CAJA REGISTRADORA";
+            lblApp.Location = new Point(8, 16);
+            lblApp.Width = panelMenu.Width - 16;
+            lblApp.Height = 36;
+            lblApp.AutoSize = false;
+            lblApp.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+            lblApp.ForeColor = Color.White;
+            lblApp.TextAlign = ContentAlignment.MiddleCenter;
 
-            lblUsuario.Left = 16;
-            lblUsuario.Top = 38;
-            lblUsuario.Width = panelHeader.Width - btnCerrar.Width - 40;
-            lblUsuario.Height = 20;
+            // Marco con logo centrado entre el título y los botones
+            int tamanoLogo = 140;
+            panelMarcoLogo.Size = new Size(tamanoLogo, tamanoLogo);
+            panelMarcoLogo.Location = new Point((panelMenu.Width - tamanoLogo) / 2, lblApp.Bottom + 12);
+            panelMarcoLogo.Invalidate();
+
+            // Ocultar/reducir la barra superior para aprovechar espacio
+            panelHeader.Height = 0;
+            panelHeader.Visible = false;
 
             // ══════════════════════════════════════════════════════════════
-            // 2. Panel contenedor (debajo del header, a la derecha del menú)
-            // ══════════════════════════════════════════════════════════════
+            // 2. Panel contenedor (ocupa todo el ancho a la derecha del menú)
+            // ═══════════════════════════════════════════════════════════════
             panelContenedor.Left = panelMenu.Right;
-            panelContenedor.Top = panelHeader.Bottom;
+            panelContenedor.Top = 0;
             panelContenedor.Width = this.ClientSize.Width - panelMenu.Width;
-            panelContenedor.Height = this.ClientSize.Height - panelHeader.Height;
+            panelContenedor.Height = this.ClientSize.Height;
 
             // ══════════════════════════════════════════════════════════════
             // 3. Botones del menú lateral (espaciados verticalmente)
             // ══════════════════════════════════════════════════════════════
-            int btnTop = 60;
+            int btnTop = panelMarcoLogo.Bottom + 24;
             btnCaja.Left = 0;
             btnCaja.Top = btnTop;
             btnCaja.Width = panelMenu.Width;
-            btnCaja.Height = 50;
+            btnCaja.Height = 48;
 
             btnProductos.Left = 0;
-            btnProductos.Top = btnTop + 50;
+            btnProductos.Top = btnTop + 48;
             btnProductos.Width = panelMenu.Width;
-            btnProductos.Height = 50;
+            btnProductos.Height = 48;
 
             btnHistorial.Left = 0;
-            btnHistorial.Top = btnTop + 100;
+            btnHistorial.Top = btnCaja.Bottom + 8;
             btnHistorial.Width = panelMenu.Width;
-            btnHistorial.Height = 50;
+            btnHistorial.Height = 48;
 
-            // Botón Cerrar en menú lateral (abajo, centrado, margen 15px lados, 20px abajo)
-            btnCerrar.Left = 15;
+            // Botón Cerrar en menú lateral (abajo, centrado, margen 16px lados, 20px abajo)
+            btnCerrar.Height = 36;
+            btnCerrar.Left = 16;
             btnCerrar.Top = panelMenu.Height - btnCerrar.Height - 20;
-            btnCerrar.Width = panelMenu.Width - 30;
-            btnCerrar.Height = 32;
+            btnCerrar.Width = panelMenu.Width - 32;
 
             // ══════════════════════════════════════════════════════════════
             // 4. Ajustar vistas internas (UcCaja, etc.)
@@ -263,6 +298,35 @@ namespace CajaRegistradora.Vistas
             _vistaHistorial.Show();
             _vistaHistorial.Actualizar();
             ResaltarBoton(btnHistorial);
+        }
+
+        private void CargarLogo()
+        {
+            try
+            {
+                string[] rutasCandidatas =
+                {
+                    Path.Combine(AppContext.BaseDirectory, "Imagen", "Logo.jpeg"),
+                    Path.Combine(Directory.GetCurrentDirectory(), "Imagen", "Logo.jpeg")
+                };
+
+                foreach (var ruta in rutasCandidatas)
+                {
+                    if (File.Exists(ruta))
+                    {
+                        byte[] bytes = File.ReadAllBytes(ruta);
+                        using var ms = new MemoryStream(bytes);
+                        using var imgTemp = Image.FromStream(ms);
+                        picLogo.Image?.Dispose();
+                        picLogo.Image = new Bitmap(imgTemp);
+                        return;
+                    }
+                }
+            }
+            catch
+            {
+                // Si falla la carga, se mantiene el marco vacío sin interrumpir la app
+            }
         }
 
         public void NotificarVentaRegistrada()
