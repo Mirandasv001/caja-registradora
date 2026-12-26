@@ -73,6 +73,7 @@ namespace CajaRegistradora.Controles
             // Eventos
             txtBuscar.TextChanged += (_, _) => CargarProductosDisponibles();
             dgvProductos.CellDoubleClick += DgvProductos_CellDoubleClick;
+            dgvProductos.CellFormatting += DgvProductos_CellFormatting;
             dgvCarrito.CellEndEdit += DgvCarrito_CellEndEdit;
             btnCobrar.Click += BtnCobrar_Click;
             btnLimpiarCarrito.Click += (_, _) => LimpiarCarrito();
@@ -321,7 +322,7 @@ namespace CajaRegistradora.Controles
             // ═════════════════════════════════════════════════════════════
             lblAgregado = new Label
             {
-                Text = "Envase / Agrado (opcional)",
+                Text = "Envase / Agregado:",
                 Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Regular),
                 ForeColor = Color.FromArgb(0x33, 0x41, 0x55),
                 AutoSize = false,
@@ -645,15 +646,15 @@ namespace CajaRegistradora.Controles
                 using var comando = conexion.CreateCommand();
                 string filtro = txtBuscar.Text.Trim();
                 string sql = @"
-                    SELECT Id, Codigo, Nombre, Precio, Stock
+                    SELECT Id, Codigo, Nombre, Precio, CASE WHEN Stock < 0 THEN 0 ELSE Stock END AS Stock
                     FROM Productos
-                    WHERE Activo = 1 AND Stock > 0";
+                    WHERE Activo = 1";
                 if (filtro.Length > 0)
                 {
                     sql += " AND (Codigo LIKE $filtro OR Nombre LIKE $filtro)";
                     comando.Parameters.AddWithValue("$filtro", "%" + filtro + "%");
                 }
-                sql += " ORDER BY Nombre LIMIT 50;";
+                sql += " ORDER BY CASE WHEN Stock > 0 THEN 0 ELSE 1 END, Nombre LIMIT 100;";
                 comando.CommandText = sql;
 
                 var tabla = new DataTable();
@@ -663,6 +664,8 @@ namespace CajaRegistradora.Controles
                 dgvProductos.DataSource = tabla;
                 if (dgvProductos.Columns.Contains("Id"))
                     dgvProductos.Columns["Id"]!.Visible = false;
+                if (dgvProductos.Columns.Contains("Codigo"))
+                    dgvProductos.Columns["Codigo"]!.HeaderText = "Código";
                 if (dgvProductos.Columns.Contains("Precio"))
                     dgvProductos.Columns["Precio"]!.DefaultCellStyle.Format = "C2";
                 if (dgvProductos.Columns.Contains("Stock"))
@@ -673,6 +676,41 @@ namespace CajaRegistradora.Controles
                 MessageBox.Show("Error al cargar productos: " + ex.Message, "Caja Registradora",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private void DgvProductos_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.RowIndex >= dgvProductos.Rows.Count) return;
+            var fila = dgvProductos.Rows[e.RowIndex];
+            var valorStock = fila.Cells["Stock"]?.Value;
+            if (valorStock == null || valorStock == DBNull.Value) return;
+
+            int stock = Convert.ToInt32(valorStock);
+            if (stock <= 0)
+            {
+                e.CellStyle!.BackColor = Color.FromArgb(0xFE, 0xF2, 0xF2);
+                e.CellStyle.ForeColor = Color.FromArgb(0xB9, 0x1C, 0x1C);
+                e.CellStyle.SelectionBackColor = Color.FromArgb(0xFE, 0xE2, 0xE2);
+                e.CellStyle.SelectionForeColor = Color.FromArgb(0x99, 0x1B, 0x1B);
+
+                if (dgvProductos.Columns[e.ColumnIndex].Name == "Stock")
+                {
+                    e.Value = "0 (Sin stock)";
+                    e.FormattingApplied = true;
+                }
+            }
+        }
+
+        private static int ObtenerStockActualEnDB(int productoId)
+        {
+            using var conexion = ConexionDB.ObtenerConexion();
+            using var cmd = conexion.CreateCommand();
+            cmd.CommandText = "SELECT Stock FROM Productos WHERE Id = $id AND Activo = 1;";
+            cmd.Parameters.AddWithValue("$id", productoId);
+            object? res = cmd.ExecuteScalar();
+            if (res == null || res == DBNull.Value) return 0;
+            int stock = Convert.ToInt32(res);
+            return stock < 0 ? 0 : stock;
         }
 
         private void DgvProductos_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
@@ -689,10 +727,28 @@ namespace CajaRegistradora.Controles
 
         private void AgregarAlCarrito(int productoId, string codigo, string nombre, decimal precio)
         {
+            int stockDisponible = ObtenerStockActualEnDB(productoId);
+            if (stockDisponible <= 0)
+            {
+                MessageBox.Show(
+                    $"El producto \"{nombre}\" no tiene stock disponible (0).\nEdita el producto para agregar inventario antes de venderlo.",
+                    "Sin stock disponible", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             var existente = _carrito.Find(l => l.ProductoId == productoId);
+            int cantidadSolicitada = (existente?.Cantidad ?? 0) + 1;
+            if (cantidadSolicitada > stockDisponible)
+            {
+                MessageBox.Show(
+                    $"Stock insuficiente para \"{nombre}\".\nDisponible en inventario: {stockDisponible} unidad(es).",
+                    "Stock insuficiente", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             if (existente != null)
             {
-                var actualizada = existente with { Cantidad = existente.Cantidad + 1, Subtotal = existente.PrecioUnitario * (existente.Cantidad + 1) };
+                var actualizada = existente with { Cantidad = cantidadSolicitada, Subtotal = existente.PrecioUnitario * cantidadSolicitada };
                 int idx = _carrito.IndexOf(existente);
                 _carrito[idx] = actualizada;
             }
@@ -728,6 +784,16 @@ namespace CajaRegistradora.Controles
             }
 
             var linea = _carrito[e.RowIndex];
+            int stockDisponible = ObtenerStockActualEnDB(linea.ProductoId);
+            if (nuevaCantidad > stockDisponible)
+            {
+                MessageBox.Show(
+                    $"No puedes vender {nuevaCantidad} unidad(es) de \"{linea.Producto}\".\nStock disponible: {stockDisponible} unidad(es).",
+                    "Stock insuficiente", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                RefrescarCarrito();
+                return;
+            }
+
             _carrito[e.RowIndex] = linea with { Cantidad = nuevaCantidad, Subtotal = linea.PrecioUnitario * nuevaCantidad };
             RefrescarCarrito();
         }
@@ -772,7 +838,7 @@ namespace CajaRegistradora.Controles
                 lblVueltoMonto.ForeColor = EstiloUI.VerdeExito;
                 lblVueltoMonto.Visible = true;
                 lblFalta.Visible = false;
-                btnCobrar.Enabled = _carrito.Count > 0;
+                btnCobrar.Enabled = false;
                 return;
             }
 
@@ -1086,14 +1152,14 @@ namespace CajaRegistradora.Controles
             CalcularVuelto();
         }
 
-        private async void BtnCobrar_Click(object sender, EventArgs e)
+        private void BtnCobrar_Click(object? sender, EventArgs e)
         {
             if (_carrito.Count == 0) return;
             decimal subtotal = 0;
             foreach (var l in _carrito) subtotal += l.Subtotal;
             decimal agregado = 0;
             if (!string.IsNullOrWhiteSpace(txtAgregado.Text))
-                decimal.TryParse(txtAgregado.Text.Replace("$", "").Trim(), NumberStyles.Any, null, out agregado);
+                IntentarParsearMonto(txtAgregado.Text, out agregado);
             decimal total = subtotal + agregado;
             if (!IntentarParsearMonto(txtPagaCon.Text, out decimal pagacon) || pagacon < total) return;
 
@@ -1106,6 +1172,22 @@ namespace CajaRegistradora.Controles
 
                 try
                 {
+                    // Verificar stock real antes de registrar la venta
+                    foreach (var linea in _carrito)
+                    {
+                        using var cmdCheck = conexion.CreateCommand();
+                        cmdCheck.Transaction = transaccion;
+                        cmdCheck.CommandText = "SELECT Stock FROM Productos WHERE Id = $id AND Activo = 1;";
+                        cmdCheck.Parameters.AddWithValue("$id", linea.ProductoId);
+                        object? res = cmdCheck.ExecuteScalar();
+                        int stockActual = (res == null || res == DBNull.Value) ? 0 : Math.Max(0, Convert.ToInt32(res));
+                        if (linea.Cantidad > stockActual)
+                        {
+                            throw new InvalidOperationException(
+                                $"Stock insuficiente para \"{linea.Producto}\". Solicitado: {linea.Cantidad}, disponible: {stockActual}.");
+                        }
+                    }
+
                     using var cmdVenta = conexion.CreateCommand();
                     cmdVenta.Transaction = transaccion;
                     cmdVenta.CommandText = @"
@@ -1134,10 +1216,13 @@ namespace CajaRegistradora.Controles
 
                         using var cmdStock = conexion.CreateCommand();
                         cmdStock.Transaction = transaccion;
-                        cmdStock.CommandText = "UPDATE Productos SET Stock = Stock - $cantidad WHERE Id = $id;";
+                        cmdStock.CommandText = "UPDATE Productos SET Stock = Stock - $cantidad WHERE Id = $id AND Stock >= $cantidad;";
                         cmdStock.Parameters.AddWithValue("$cantidad", linea.Cantidad);
                         cmdStock.Parameters.AddWithValue("$id", linea.ProductoId);
-                        cmdStock.ExecuteNonQuery();
+                        if (cmdStock.ExecuteNonQuery() == 0)
+                        {
+                            throw new InvalidOperationException($"Stock insuficiente para \"{linea.Producto}\".");
+                        }
                     }
 
                     transaccion.Commit();

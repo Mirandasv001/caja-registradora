@@ -17,7 +17,7 @@ namespace CajaRegistradora.Controles
         private DateTimePicker dtpDesde = null!;
         private Label lblHasta = null!;
         private DateTimePicker dtpHasta = null!;
-        private Button btnRefrescar = null!;
+        private Button btnLimpiarHistorial = null!;
         private DataGridView dgvVentas = null!;
 
         private Panel panelPie = null!;
@@ -38,7 +38,7 @@ namespace CajaRegistradora.Controles
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .SetValue(dgvVentas, true, null);
 
-            btnRefrescar.Click += (_, _) => CargarVentas();
+            btnLimpiarHistorial.Click += BtnLimpiarHistorial_Click;
             btnVerTotal.Click += BtnVerTotal_Click;
             btnVerDetalle.Click += BtnVerDetalle_Click;
             btnEliminarVenta.Click += BtnEliminarVenta_Click;
@@ -134,20 +134,20 @@ namespace CajaRegistradora.Controles
             panelEncabezado.Controls.Add(dtpHasta);
             _cargandoFechas = false;
 
-            btnRefrescar = new Button
+            btnLimpiarHistorial = new Button
             {
-                Text = "Refrescar",
-                Size = new Size(115, 34),
+                Text = "Limpiar Historial",
+                Size = new Size(140, 34),
                 Cursor = Cursors.Hand,
                 FlatStyle = FlatStyle.Flat,
-                BackColor = EstiloUI.FondoOscuro,
+                BackColor = Color.FromArgb(0xC6, 0x28, 0x28),
                 ForeColor = EstiloUI.Blanco,
                 Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold),
                 UseVisualStyleBackColor = false
             };
-            btnRefrescar.FlatAppearance.BorderSize = 0;
-            btnRefrescar.FlatAppearance.MouseOverBackColor = EstiloUI.HoverOscuro;
-            panelEncabezado.Controls.Add(btnRefrescar);
+            btnLimpiarHistorial.FlatAppearance.BorderSize = 0;
+            btnLimpiarHistorial.FlatAppearance.MouseOverBackColor = Color.FromArgb(0xB9, 0x1C, 0x1C);
+            panelEncabezado.Controls.Add(btnLimpiarHistorial);
 
             // ══════════════════════════════════════════════════════════════
             // Tabla de Ventas
@@ -168,6 +168,7 @@ namespace CajaRegistradora.Controles
                 ReadOnly = true,
                 RowHeadersVisible = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                ScrollBars = ScrollBars.Vertical,
                 ColumnHeadersVisible = true,
                 ColumnHeadersHeight = 38,
                 RowTemplate = { Height = 36 },
@@ -305,7 +306,7 @@ namespace CajaRegistradora.Controles
             int wEnc = panelEncabezado.ClientSize.Width;
             lblTitulo.Location = new Point(0, 14);
 
-            btnRefrescar.Location = new Point(wEnc - btnRefrescar.Width, 12);
+            btnLimpiarHistorial.Location = new Point(wEnc - btnLimpiarHistorial.Width, 12);
 
             int xFiltro = lblTitulo.Right + 28;
             lblDesde.Location = new Point(xFiltro, 20);
@@ -314,8 +315,8 @@ namespace CajaRegistradora.Controles
             lblHasta.Location = new Point(dtpDesde.Right + 16, 20);
             dtpHasta.Location = new Point(lblHasta.Right + 6, 15);
 
-            // Si el ancho es reducido, ajustar para no encimar con Refrescar
-            int limiteDerecho = btnRefrescar.Left - 14;
+            // Si el ancho es reducido, ajustar para no encimar con Limpiar Historial
+            int limiteDerecho = btnLimpiarHistorial.Left - 14;
             if (dtpHasta.Right > limiteDerecho)
             {
                 int exceso = dtpHasta.Right - limiteDerecho;
@@ -416,27 +417,20 @@ namespace CajaRegistradora.Controles
         {
             int cantidad = 0;
             decimal totalVendido = 0m;
-            decimal totalRecibido = 0m;
-            decimal totalVuelto = 0m;
 
             if (dgvVentas.DataSource is DataTable tabla)
             {
                 cantidad = tabla.Rows.Count;
                 foreach (DataRow fila in tabla.Rows)
-                {
                     totalVendido += Convert.ToDecimal(fila["Total"]);
-                    totalRecibido += Convert.ToDecimal(fila["Paga con"]);
-                    totalVuelto += Convert.ToDecimal(fila["Vuelto"]);
-                }
             }
 
-            decimal promedio = cantidad > 0 ? totalVendido / cantidad : 0m;
             var cultura = new CultureInfo("es-MX");
 
             using var frmTotal = new Form
             {
                 Text = "Total de Ventas",
-                ClientSize = new Size(420, 310),
+                ClientSize = new Size(390, 224),
                 StartPosition = FormStartPosition.CenterParent,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 MaximizeBox = false,
@@ -447,7 +441,7 @@ namespace CajaRegistradora.Controles
             var panelTop = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 68,
+                Height = 66,
                 BackColor = EstiloUI.FondoOscuro,
                 Padding = new Padding(20, 12, 20, 12)
             };
@@ -473,50 +467,61 @@ namespace CajaRegistradora.Controles
             };
             panelTop.Controls.Add(lblRango);
 
-            void AgregarFilaResumen(string etiqueta, string valor, int y, bool destacar = false)
+            var lblTotalEtiq = new Label
             {
-                var lblIzq = new Label
-                {
-                    Text = etiqueta,
-                    Location = new Point(24, y),
-                    Size = new Size(190, 28),
-                    Font = new Font(EstiloUI.FuenteBase, destacar ? 11.5f : 10f, destacar ? FontStyle.Bold : FontStyle.Regular),
-                    ForeColor = destacar ? EstiloUI.FondoOscuro : Color.FromArgb(0x47, 0x55, 0x69),
-                    TextAlign = ContentAlignment.MiddleLeft
-                };
-                var lblDer = new Label
-                {
-                    Text = valor,
-                    Location = new Point(214, y),
-                    Size = new Size(182, 28),
-                    Font = new Font(EstiloUI.FuenteBase, destacar ? 14f : 10.5f, FontStyle.Bold),
-                    ForeColor = destacar ? Color.FromArgb(0x16, 0xA3, 0x4A) : EstiloUI.TextoOscuro,
-                    TextAlign = ContentAlignment.MiddleRight
-                };
-                frmTotal.Controls.Add(lblIzq);
-                frmTotal.Controls.Add(lblDer);
-            }
-
-            AgregarFilaResumen("Total de Ventas:", totalVendido.ToString("C2", cultura), 86, true);
+                Text = "Total de Ventas:",
+                Location = new Point(24, 84),
+                Size = new Size(170, 30),
+                Font = new Font(EstiloUI.FuenteBase, 12f, FontStyle.Bold),
+                ForeColor = EstiloUI.FondoOscuro,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            var lblTotalVal = new Label
+            {
+                Text = totalVendido.ToString("C2", cultura),
+                Location = new Point(196, 84),
+                Size = new Size(170, 30),
+                Font = new Font(EstiloUI.FuenteBase, 15f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0x16, 0xA3, 0x4A),
+                TextAlign = ContentAlignment.MiddleRight
+            };
+            frmTotal.Controls.Add(lblTotalEtiq);
+            frmTotal.Controls.Add(lblTotalVal);
 
             var linea = new Panel
             {
-                Location = new Point(24, 124),
-                Size = new Size(372, 1),
+                Location = new Point(24, 122),
+                Size = new Size(342, 1),
                 BackColor = Color.FromArgb(0xE2, 0xE8, 0xF0)
             };
             frmTotal.Controls.Add(linea);
 
-            AgregarFilaResumen("Cantidad de ventas:", cantidad.ToString("N0"), 136);
-            AgregarFilaResumen("Monto total recibido:", totalRecibido.ToString("C2", cultura), 168);
-            AgregarFilaResumen("Total cambio / vuelto:", totalVuelto.ToString("C2", cultura), 200);
-            AgregarFilaResumen("Promedio por venta:", promedio.ToString("C2", cultura), 232);
+            var lblCantEtiq = new Label
+            {
+                Text = "Cantidad de ventas:",
+                Location = new Point(24, 134),
+                Size = new Size(180, 26),
+                Font = new Font(EstiloUI.FuenteBase, 10.5f, FontStyle.Regular),
+                ForeColor = Color.FromArgb(0x47, 0x55, 0x69),
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            var lblCantVal = new Label
+            {
+                Text = cantidad.ToString("N0"),
+                Location = new Point(206, 134),
+                Size = new Size(160, 26),
+                Font = new Font(EstiloUI.FuenteBase, 11.5f, FontStyle.Bold),
+                ForeColor = EstiloUI.TextoOscuro,
+                TextAlign = ContentAlignment.MiddleRight
+            };
+            frmTotal.Controls.Add(lblCantEtiq);
+            frmTotal.Controls.Add(lblCantVal);
 
             var btnCerrar = new Button
             {
                 Text = "Cerrar",
                 DialogResult = DialogResult.OK,
-                Location = new Point(296, 266),
+                Location = new Point(266, 176),
                 Size = new Size(100, 32),
                 Cursor = Cursors.Hand,
                 FlatStyle = FlatStyle.Flat,
@@ -530,6 +535,154 @@ namespace CajaRegistradora.Controles
             frmTotal.AcceptButton = btnCerrar;
             frmTotal.CancelButton = btnCerrar;
             frmTotal.ShowDialog(this);
+        }
+
+        private void BtnLimpiarHistorial_Click(object? sender, EventArgs e)
+        {
+            using var frmPass = new Form
+            {
+                Text = "Confirmar limpieza de historial",
+                ClientSize = new Size(400, 236),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                BackColor = EstiloUI.Blanco
+            };
+
+            var lblTituloModal = new Label
+            {
+                Text = "Eliminar todo el historial de ventas",
+                Location = new Point(24, 18),
+                Size = new Size(352, 24),
+                Font = new Font(EstiloUI.FuenteBase, 11.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0xC6, 0x28, 0x28)
+            };
+            frmPass.Controls.Add(lblTituloModal);
+
+            var lblAviso = new Label
+            {
+                Text = "Esta acción borrará todas las ventas registradas y dejará el total en $0.00 (no modifica el stock). Ingresa la contraseña para confirmar:",
+                Location = new Point(24, 46),
+                Size = new Size(352, 46),
+                Font = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Regular),
+                ForeColor = Color.FromArgb(0x47, 0x55, 0x69)
+            };
+            frmPass.Controls.Add(lblAviso);
+
+            var txtPass = new TextBox
+            {
+                Location = new Point(24, 102),
+                Size = new Size(352, 28),
+                UseSystemPasswordChar = true
+            };
+            EstiloUI.EstilizarEntrada(txtPass);
+            EstiloUI.EstablecerPlaceholder(txtPass, "Ingresa tu contraseña...");
+            frmPass.Controls.Add(txtPass);
+
+            var lblErrorPass = new Label
+            {
+                Text = "",
+                Location = new Point(24, 136),
+                Size = new Size(352, 20),
+                Font = new Font(EstiloUI.FuenteBase, 8.5f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0xC6, 0x28, 0x28),
+                Visible = false
+            };
+            frmPass.Controls.Add(lblErrorPass);
+
+            txtPass.TextChanged += (_, _) => lblErrorPass.Visible = false;
+
+            var btnConfirmar = new Button
+            {
+                Text = "Confirmar y Borrar",
+                Location = new Point(24, 174),
+                Size = new Size(170, 38),
+                Cursor = Cursors.Hand,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(0xC6, 0x28, 0x28),
+                ForeColor = EstiloUI.Blanco,
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
+            };
+            btnConfirmar.FlatAppearance.BorderSize = 0;
+
+            var btnCancelar = new Button
+            {
+                Text = "Cancelar",
+                DialogResult = DialogResult.Cancel,
+                Location = new Point(206, 174),
+                Size = new Size(170, 38),
+                Cursor = Cursors.Hand,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(0xF1, 0xF5, 0xF9),
+                ForeColor = EstiloUI.FondoOscuro,
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
+            };
+            btnCancelar.FlatAppearance.BorderSize = 1;
+            btnCancelar.FlatAppearance.BorderColor = Color.FromArgb(0xCB, 0xD5, 0xE1);
+
+            bool autorizado = false;
+            btnConfirmar.Click += (_, _) =>
+            {
+                if (txtPass.Text != "1234")
+                {
+                    lblErrorPass.Text = "Contraseña incorrecta. Operación cancelada.";
+                    lblErrorPass.Visible = true;
+                    txtPass.Clear();
+                    txtPass.Focus();
+                    return;
+                }
+                autorizado = true;
+                frmPass.DialogResult = DialogResult.OK;
+                frmPass.Close();
+            };
+
+            frmPass.Controls.Add(btnConfirmar);
+            frmPass.Controls.Add(btnCancelar);
+            frmPass.AcceptButton = btnConfirmar;
+            frmPass.CancelButton = btnCancelar;
+            frmPass.Shown += (_, _) => txtPass.Focus();
+
+            if (frmPass.ShowDialog(this) != DialogResult.OK || !autorizado) return;
+
+            try
+            {
+                using var conexion = ConexionDB.ObtenerConexion();
+                using var transaccion = conexion.BeginTransaction();
+
+                try
+                {
+                    using (var cmdDetalle = conexion.CreateCommand())
+                    {
+                        cmdDetalle.Transaction = transaccion;
+                        cmdDetalle.CommandText = "DELETE FROM DetalleVentas;";
+                        cmdDetalle.ExecuteNonQuery();
+                    }
+
+                    using (var cmdVentas = conexion.CreateCommand())
+                    {
+                        cmdVentas.Transaction = transaccion;
+                        cmdVentas.CommandText = "DELETE FROM Ventas;";
+                        cmdVentas.ExecuteNonQuery();
+                    }
+
+                    transaccion.Commit();
+                }
+                catch
+                {
+                    transaccion.Rollback();
+                    throw;
+                }
+
+                CargarVentas();
+                MessageBox.Show("El historial de ventas ha sido eliminado correctamente.", "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al limpiar el historial: " + ex.Message, "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private DataGridViewRow? ObtenerFilaSeleccionada()
@@ -687,34 +840,48 @@ namespace CajaRegistradora.Controles
             if (dgv.Columns.Contains("Subtotal"))
                 dgv.Columns["Subtotal"]!.DefaultCellStyle.Format = "C2";
 
-            var lblTotal = new Label
+            var panelPieDetalle = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = 30,
-                TextAlign = ContentAlignment.MiddleRight,
-                Padding = new Padding(0, 0, 12, 0),
+                Height = 52,
+                BackColor = EstiloUI.Blanco,
+                Padding = new Padding(12, 8, 12, 8)
+            };
+
+            var lblTotal = new Label
+            {
+                Dock = DockStyle.Left,
+                Width = 360,
+                TextAlign = ContentAlignment.MiddleLeft,
                 Font = EstiloUI.Subtitulo(),
                 ForeColor = EstiloUI.FondoOscuro
             };
             decimal totalDetalle = 0;
             foreach (DataRow filaDet in tabla.Rows)
                 totalDetalle += Convert.ToDecimal(filaDet["Subtotal"]);
-            lblTotal.Text = $"Total: {totalDetalle.ToString("C2", new CultureInfo("es-MX"))}";
+            lblTotal.Text = $"Total de la venta: {totalDetalle.ToString("C2", new CultureInfo("es-MX"))}";
 
             var btnCerrar = new Button
             {
                 Text = "Cerrar",
                 DialogResult = DialogResult.OK,
-                Location = new Point(frmDetalle.Width - 100, frmDetalle.Height - 60),
-                Size = new Size(80, 32),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Right
+                Dock = DockStyle.Right,
+                Width = 96,
+                Cursor = Cursors.Hand,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = EstiloUI.FondoOscuro,
+                ForeColor = EstiloUI.Blanco,
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
             };
-            EstiloUI.EstilizarBotonSecundario(btnCerrar);
+            btnCerrar.FlatAppearance.BorderSize = 0;
+
+            panelPieDetalle.Controls.Add(lblTotal);
+            panelPieDetalle.Controls.Add(btnCerrar);
 
             frmDetalle.Controls.Add(dgv);
-            frmDetalle.Controls.Add(lblTotal);
-            frmDetalle.Controls.Add(btnCerrar);
+            frmDetalle.Controls.Add(panelPieDetalle);
             frmDetalle.AcceptButton = btnCerrar;
+            frmDetalle.CancelButton = btnCerrar;
             frmDetalle.ShowDialog(this);
         }
     }
