@@ -281,7 +281,7 @@ namespace CajaRegistradora.Controles
             lblTotalTitulo = new Label
             {
                 Text = "TOTAL A PAGAR:",
-                Font = new Font(EstiloUI.FuenteBase, 13f, FontStyle.Bold),
+                Font = new Font(EstiloUI.FuenteBase, 14.5f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft
@@ -291,7 +291,7 @@ namespace CajaRegistradora.Controles
             lblTotalMonto = new Label
             {
                 Text = "$0.00",
-                Font = new Font(EstiloUI.FuenteBase, 17f, FontStyle.Bold),
+                Font = new Font(EstiloUI.FuenteBase, 20f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0x16, 0xA3, 0x4A),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleRight
@@ -361,7 +361,7 @@ namespace CajaRegistradora.Controles
             lblVueltoTitulo = new Label
             {
                 Text = "Vuelto:",
-                Font = new Font(EstiloUI.FuenteBase, 14f, FontStyle.Bold),
+                Font = new Font(EstiloUI.FuenteBase, 14.5f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft
@@ -371,7 +371,7 @@ namespace CajaRegistradora.Controles
             lblVueltoMonto = new Label
             {
                 Text = "$0.00",
-                Font = new Font(EstiloUI.FuenteBase, 17f, FontStyle.Bold),
+                Font = new Font(EstiloUI.FuenteBase, 19f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(0x16, 0xA3, 0x4A),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleRight
@@ -518,64 +518,84 @@ namespace CajaRegistradora.Controles
                 lblTituloDer.Size = new Size(anchoInternoDer, 30);
             }
 
-            // Distribución proporcional entre carrito y caja de totales (sin huecos vacíos)
+            // Distribución proporcional entre carrito y caja de totales (aprovechando el espacio libre)
             int altoDisponibleDer = panelCarrito.ClientSize.Height - 48 - pad;
             int gapCarritoTotales = 14;
-            int altoCajaTotales = Math.Clamp((int)(altoDisponibleDer * 0.58), 375, 455);
+            int altoCajaTotales = Math.Clamp((int)(altoDisponibleDer * 0.65), 410, 580);
             int altoDgvCarrito = Math.Max(140, altoDisponibleDer - altoCajaTotales - gapCarritoTotales);
-            altoCajaTotales = Math.Max(360, altoDisponibleDer - altoDgvCarrito - gapCarritoTotales);
+            altoCajaTotales = Math.Max(380, altoDisponibleDer - altoDgvCarrito - gapCarritoTotales);
 
             dgvCarrito.Location = new Point(pad, 48);
             dgvCarrito.Size = new Size(anchoInternoDer, altoDgvCarrito);
 
-            // --- Caja de Totales ---
+            // --- Caja de Totales (3 zonas: Superior / Media / Inferior) ---
             cajaTotales.Location = new Point(pad, dgvCarrito.Bottom + gapCarritoTotales);
             cajaTotales.Width = anchoInternoDer;
             cajaTotales.Height = altoCajaTotales;
 
-            int padX = 22;
-            int padY = 16;
+            int padX = 24;
+            int padY = 18;
             int w = cajaTotales.ClientSize.Width - (padX * 2);
             int h = cajaTotales.ClientSize.Height;
 
-            // Espaciado vertical dinámico para repartir el aire de forma uniforme
-            int altoContenidoBase = 18 + 1 + 34 + 1 + 32 + 38 + 32 + 1 + 34 + 46 + 36;
-            int gapY = Math.Clamp((h - (padY * 2) - altoContenidoBase) / 8, 8, 22);
-
-            int y = padY;
-
-            // Bloque 1: Encabezado de sección
-            lblTotalesHeader.Location = new Point(padX, y);
+            // ── ZONA SUPERIOR: Encabezado + TOTAL A PAGAR ──
+            int yTop = padY;
+            lblTotalesHeader.Location = new Point(padX, yTop);
             lblTotalesHeader.Size = new Size(w, 18);
-            y = lblTotalesHeader.Bottom + 6;
+            yTop = lblTotalesHeader.Bottom + 6;
 
-            lineHeader.Location = new Point(padX, y);
+            lineHeader.Location = new Point(padX, yTop);
             lineHeader.Size = new Size(w, 1);
-            y = lineHeader.Bottom + gapY;
+            yTop = lineHeader.Bottom + 14;
 
-            // Bloque 2: TOTAL A PAGAR
             int mitadIzq = (int)(w * 0.55);
-            lblTotalTitulo.Location = new Point(padX, y);
-            lblTotalTitulo.Size = new Size(mitadIzq, 34);
+            lblTotalTitulo.Location = new Point(padX, yTop);
+            lblTotalTitulo.Size = new Size(mitadIzq, 38);
 
-            lblTotalMonto.Location = new Point(padX + mitadIzq, y);
-            lblTotalMonto.Size = new Size(w - mitadIzq, 34);
-            y = lblTotalTitulo.Bottom + gapY;
+            lblTotalMonto.Location = new Point(padX + mitadIzq, yTop);
+            lblTotalMonto.Size = new Size(w - mitadIzq, 38);
+            yTop = lblTotalTitulo.Bottom + 14;
 
-            lineTotal.Location = new Point(padX, y);
+            lineTotal.Location = new Point(padX, yTop);
             lineTotal.Size = new Size(w, 1);
-            y = lineTotal.Bottom + gapY;
+            int limiteSuperiorMedio = lineTotal.Bottom;
 
-            // Bloque 3: Paga con (label a la izquierda, input alineado limpio)
-            int anchoLabelCampo = 190;
+            // ── ZONA INFERIOR: Botones de acción siempre anclados al fondo ──
+            int altoBtnCobrar = 50;
+            int altoBtnLimpiar = 38;
+            int gapBotones = 10;
+            int btnLimpiarTop = h - padY - altoBtnLimpiar;
+            int btnCobrarTop = btnLimpiarTop - gapBotones - altoBtnCobrar;
+
+            btnCobrar.Location = new Point(padX, btnCobrarTop);
+            btnCobrar.Size = new Size(w, altoBtnCobrar);
+
+            btnLimpiarCarrito.Location = new Point(padX, btnLimpiarTop);
+            btnLimpiarCarrito.Size = new Size(w, altoBtnLimpiar);
+
+            // ── ZONA MEDIA: Paga con + Botones rápidos + Envase/Agregado + Vuelto ──
+            int espacioMedio = Math.Max(180, btnCobrarTop - limiteSuperiorMedio);
+            int altoFilaCampo = 34;
+            int altoBtnRapido = 42;
+            int altoFilaVuelto = 38;
+            int altoControlesMedio = altoFilaCampo + altoBtnRapido + altoFilaCampo + 1 + altoFilaVuelto;
+            int gapMedio = Math.Clamp((espacioMedio - altoControlesMedio) / 6, 10, 26);
+            int altoBloqueMedio = altoControlesMedio + (gapMedio * 4);
+            int y = limiteSuperiorMedio + Math.Max(10, (espacioMedio - altoBloqueMedio) / 2);
+
+            int anchoLabelCampo = 175;
+            int anchoBtnMas = 88;
+            int anchoInputMedio = Math.Clamp(w - anchoLabelCampo - anchoBtnMas - 20, 110, 210);
+
+            // Paga con
             lblPagaCon.Location = new Point(padX, y);
-            lblPagaCon.Size = new Size(anchoLabelCampo, 32);
+            lblPagaCon.Size = new Size(anchoLabelCampo, altoFilaCampo);
 
-            txtPagaCon.Location = new Point(padX + anchoLabelCampo + 8, y + 2);
-            txtPagaCon.Size = new Size(Math.Min(140, w - anchoLabelCampo - 8), 28);
-            y = lblPagaCon.Bottom + gapY;
+            txtPagaCon.Location = new Point(padX + anchoLabelCampo + 8, y + 3);
+            txtPagaCon.Size = new Size(anchoInputMedio, 28);
+            y = lblPagaCon.Bottom + gapMedio;
 
-            // Bloque 4: Botones rápidos de pago distribuidos en todo el ancho
+            // Botones rápidos de pago distribuidos en todo el ancho
             int btnRapidoGap = 10;
             int btnRapidoAncho = (w - (btnRapidoGap * (_btnPagaRapida.Length - 1))) / _btnPagaRapida.Length;
             int btnRapidoX = padX;
@@ -583,7 +603,7 @@ namespace CajaRegistradora.Controles
             {
                 int anchoActual = (i == _btnPagaRapida.Length - 1) ? (padX + w - btnRapidoX) : btnRapidoAncho;
                 _btnPagaRapida[i].Location = new Point(btnRapidoX, y);
-                _btnPagaRapida[i].Size = new Size(anchoActual, 38);
+                _btnPagaRapida[i].Size = new Size(anchoActual, altoBtnRapido);
                 _btnPagaRapida[i].Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold);
                 _btnPagaRapida[i].BackColor = EstiloUI.Blanco;
                 _btnPagaRapida[i].ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A);
@@ -592,44 +612,32 @@ namespace CajaRegistradora.Controles
                 _btnPagaRapida[i].FlatAppearance.BorderColor = Color.FromArgb(0xCB, 0xD5, 0xE1);
                 btnRapidoX += anchoActual + btnRapidoGap;
             }
-            y += 38 + gapY;
+            y += altoBtnRapido + gapMedio;
 
-            // Bloque 5: Envase / Agrado (alineado verticalmente con Paga con)
-            int anchoBtnMas = 82;
+            // Envase / Agregado (alineado verticalmente con Paga con)
             lblAgregado.Location = new Point(padX, y);
-            lblAgregado.Size = new Size(anchoLabelCampo, 32);
+            lblAgregado.Size = new Size(anchoLabelCampo, altoFilaCampo);
 
-            int anchoTxtAgr = Math.Clamp(w - anchoLabelCampo - anchoBtnMas - 20, 75, 140);
-            txtAgregado.Location = new Point(padX + anchoLabelCampo + 8, y + 2);
-            txtAgregado.Size = new Size(anchoTxtAgr, 28);
+            txtAgregado.Location = new Point(padX + anchoLabelCampo + 8, y + 3);
+            txtAgregado.Size = new Size(anchoInputMedio, 28);
 
             btnAgrMas.Location = new Point(padX + w - anchoBtnMas, y);
-            btnAgrMas.Size = new Size(anchoBtnMas, 32);
-            y = lblAgregado.Bottom + gapY;
+            btnAgrMas.Size = new Size(anchoBtnMas, altoFilaCampo);
+            y = lblAgregado.Bottom + gapMedio;
 
             lineAgr.Location = new Point(padX, y);
             lineAgr.Size = new Size(w, 1);
-            y = lineAgr.Bottom + gapY;
+            y = lineAgr.Bottom + gapMedio;
 
-            // Bloque 6: Vuelto / Falta
+            // Vuelto / Falta
             lblVueltoTitulo.Location = new Point(padX, y);
-            lblVueltoTitulo.Size = new Size(130, 34);
+            lblVueltoTitulo.Size = new Size(140, altoFilaVuelto);
 
-            lblVueltoMonto.Location = new Point(padX + 130, y);
-            lblVueltoMonto.Size = new Size(w - 130, 34);
+            lblVueltoMonto.Location = new Point(padX + 140, y);
+            lblVueltoMonto.Size = new Size(w - 140, altoFilaVuelto);
 
-            lblFalta.Location = new Point(padX + 130, y);
-            lblFalta.Size = new Size(w - 130, 34);
-
-            // Bloque 7: Botones de acción anclados al fondo con margen uniforme
-            int btnLimpiarTop = Math.Max(lblVueltoTitulo.Bottom + gapY + 56, h - padY - 36);
-            int btnCobrarTop = btnLimpiarTop - 10 - 46;
-
-            btnCobrar.Location = new Point(padX, btnCobrarTop);
-            btnCobrar.Size = new Size(w, 46);
-
-            btnLimpiarCarrito.Location = new Point(padX, btnLimpiarTop);
-            btnLimpiarCarrito.Size = new Size(w, 36);
+            lblFalta.Location = new Point(padX + 140, y);
+            lblFalta.Size = new Size(w - 140, altoFilaVuelto);
         }
 
         public void Actualizar()
@@ -688,14 +696,29 @@ namespace CajaRegistradora.Controles
             int stock = Convert.ToInt32(valorStock);
             if (stock <= 0)
             {
-                e.CellStyle!.BackColor = Color.FromArgb(0xFE, 0xF2, 0xF2);
-                e.CellStyle.ForeColor = Color.FromArgb(0xB9, 0x1C, 0x1C);
-                e.CellStyle.SelectionBackColor = Color.FromArgb(0xFE, 0xE2, 0xE2);
-                e.CellStyle.SelectionForeColor = Color.FromArgb(0x99, 0x1B, 0x1B);
+                // Productos agotados: atenuados en gris para distinguirlos y permitir editarlos/reponerlos
+                e.CellStyle!.BackColor = Color.FromArgb(0xF1, 0xF5, 0xF9);
+                e.CellStyle.ForeColor = Color.FromArgb(0x94, 0xA3, 0xB8);
+                e.CellStyle.SelectionBackColor = Color.FromArgb(0xE2, 0xE8, 0xF0);
+                e.CellStyle.SelectionForeColor = Color.FromArgb(0x47, 0x55, 0x69);
 
                 if (dgvProductos.Columns[e.ColumnIndex].Name == "Stock")
                 {
                     e.Value = "0 (Sin stock)";
+                    e.FormattingApplied = true;
+                }
+            }
+            else if (stock <= 5)
+            {
+                // Stock bajo (1 a 5): resaltado en amarillo suave
+                e.CellStyle!.BackColor = Color.FromArgb(0xFE, 0xF9, 0xC3);
+                e.CellStyle.ForeColor = Color.FromArgb(0x92, 0x40, 0x0E);
+                e.CellStyle.SelectionBackColor = Color.FromArgb(0xFD, 0xE6, 0x8A);
+                e.CellStyle.SelectionForeColor = Color.FromArgb(0x78, 0x35, 0x0F);
+
+                if (dgvProductos.Columns[e.ColumnIndex].Name == "Stock")
+                {
+                    e.Value = $"{stock} (Stock bajo)";
                     e.FormattingApplied = true;
                 }
             }

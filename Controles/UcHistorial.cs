@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.Globalization;
@@ -17,6 +18,7 @@ namespace CajaRegistradora.Controles
         private DateTimePicker dtpDesde = null!;
         private Label lblHasta = null!;
         private DateTimePicker dtpHasta = null!;
+        private Button btnExportarExcel = null!;
         private Button btnLimpiarHistorial = null!;
         private DataGridView dgvVentas = null!;
 
@@ -38,6 +40,7 @@ namespace CajaRegistradora.Controles
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .SetValue(dgvVentas, true, null);
 
+            btnExportarExcel.Click += BtnExportarExcel_Click;
             btnLimpiarHistorial.Click += BtnLimpiarHistorial_Click;
             btnVerTotal.Click += BtnVerTotal_Click;
             btnVerDetalle.Click += BtnVerDetalle_Click;
@@ -134,15 +137,30 @@ namespace CajaRegistradora.Controles
             panelEncabezado.Controls.Add(dtpHasta);
             _cargandoFechas = false;
 
+            btnExportarExcel = new Button
+            {
+                Text = "Exportar a Excel",
+                Size = new Size(148, 34),
+                Cursor = Cursors.Hand,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(0x16, 0xA3, 0x4A),
+                ForeColor = EstiloUI.Blanco,
+                Font = new Font(EstiloUI.FuenteBase, 9.2f, FontStyle.Bold),
+                UseVisualStyleBackColor = false
+            };
+            btnExportarExcel.FlatAppearance.BorderSize = 0;
+            btnExportarExcel.FlatAppearance.MouseOverBackColor = Color.FromArgb(0x15, 0x80, 0x3D);
+            panelEncabezado.Controls.Add(btnExportarExcel);
+
             btnLimpiarHistorial = new Button
             {
                 Text = "Limpiar Historial",
-                Size = new Size(140, 34),
+                Size = new Size(150, 34),
                 Cursor = Cursors.Hand,
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(0xC6, 0x28, 0x28),
                 ForeColor = EstiloUI.Blanco,
-                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold),
+                Font = new Font(EstiloUI.FuenteBase, 9.2f, FontStyle.Bold),
                 UseVisualStyleBackColor = false
             };
             btnLimpiarHistorial.FlatAppearance.BorderSize = 0;
@@ -307,16 +325,17 @@ namespace CajaRegistradora.Controles
             lblTitulo.Location = new Point(0, 14);
 
             btnLimpiarHistorial.Location = new Point(wEnc - btnLimpiarHistorial.Width, 12);
+            btnExportarExcel.Location = new Point(btnLimpiarHistorial.Left - btnExportarExcel.Width - 10, 12);
 
-            int xFiltro = lblTitulo.Right + 28;
+            int xFiltro = lblTitulo.Right + 24;
             lblDesde.Location = new Point(xFiltro, 20);
             dtpDesde.Location = new Point(lblDesde.Right + 6, 15);
 
-            lblHasta.Location = new Point(dtpDesde.Right + 16, 20);
+            lblHasta.Location = new Point(dtpDesde.Right + 14, 20);
             dtpHasta.Location = new Point(lblHasta.Right + 6, 15);
 
-            // Si el ancho es reducido, ajustar para no encimar con Limpiar Historial
-            int limiteDerecho = btnLimpiarHistorial.Left - 14;
+            // Si el ancho es reducido, ajustar para no encimar con Exportar a Excel
+            int limiteDerecho = btnExportarExcel.Left - 14;
             if (dtpHasta.Right > limiteDerecho)
             {
                 int exceso = dtpHasta.Right - limiteDerecho;
@@ -409,6 +428,84 @@ namespace CajaRegistradora.Controles
             catch (Exception ex)
             {
                 MessageBox.Show("Error al cargar el historial: " + ex.Message, "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void BtnExportarExcel_Click(object? sender, EventArgs e)
+        {
+            if (dgvVentas.DataSource is not DataTable tablaVentas || tablaVentas.Rows.Count == 0)
+            {
+                MessageBox.Show("No hay ventas en el rango de fechas seleccionado para exportar.", "Exportar a Excel",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var dialogo = new SaveFileDialog
+            {
+                Title = "Exportar ventas a Excel",
+                Filter = "Libro de Excel (*.xlsx)|*.xlsx",
+                FileName = $"Ventas_{dtpDesde.Value:yyyyMMdd}_al_{dtpHasta.Value:yyyyMMdd}.xlsx",
+                DefaultExt = "xlsx"
+            };
+
+            if (dialogo.ShowDialog(this) != DialogResult.OK) return;
+
+            try
+            {
+                string desde = dtpDesde.Value.Date.ToString("yyyy-MM-dd 00:00:00", CultureInfo.InvariantCulture);
+                string hasta = dtpHasta.Value.Date.ToString("yyyy-MM-dd 23:59:59", CultureInfo.InvariantCulture);
+
+                decimal totalVendido = 0m;
+                int cantidadVentas = tablaVentas.Rows.Count;
+                foreach (DataRow fila in tablaVentas.Rows)
+                    totalVendido += Convert.ToDecimal(fila["Total"]);
+
+                var filasExport = new List<ExportadorExcel.FilaVentaExport>();
+
+                using var conexion = ConexionDB.ObtenerConexion();
+                using var comando = conexion.CreateCommand();
+                comando.CommandText = @"
+                    SELECT v.Id,
+                           strftime('%d/%m/%Y %H:%M', v.Fecha) AS Fecha,
+                           p.Codigo,
+                           p.Nombre,
+                           dv.Cantidad,
+                           dv.PrecioUnitario,
+                           dv.Subtotal
+                    FROM Ventas v
+                    JOIN DetalleVentas dv ON dv.VentaId = v.Id
+                    JOIN Productos p ON p.Id = dv.ProductoId
+                    WHERE v.Fecha >= $desde AND v.Fecha <= $hasta
+                    ORDER BY v.Fecha DESC, v.Id DESC, p.Nombre;";
+                comando.Parameters.AddWithValue("$desde", desde);
+                comando.Parameters.AddWithValue("$hasta", hasta);
+
+                using (var lector = comando.ExecuteReader())
+                {
+                    while (lector.Read())
+                    {
+                        filasExport.Add(new ExportadorExcel.FilaVentaExport(
+                            VentaId: lector.GetInt64(0),
+                            Fecha: lector.IsDBNull(1) ? "" : lector.GetString(1),
+                            Codigo: lector.IsDBNull(2) ? "" : lector.GetString(2),
+                            Producto: lector.IsDBNull(3) ? "" : lector.GetString(3),
+                            Cantidad: lector.GetInt32(4),
+                            PrecioUnitario: lector.GetDecimal(5),
+                            Subtotal: lector.GetDecimal(6)));
+                    }
+                }
+
+                string periodo = $"{dtpDesde.Value:dd/MM/yyyy} al {dtpHasta.Value:dd/MM/yyyy}";
+                ExportadorExcel.ExportarVentas(dialogo.FileName, periodo, cantidadVentas, totalVendido, filasExport);
+
+                MessageBox.Show(
+                    $"Se exportaron {cantidadVentas:N0} venta(s) ({filasExport.Count:N0} producto(s) vendido(s)).\n\nArchivo guardado en:\n{dialogo.FileName}",
+                    "Exportación completada", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al exportar las ventas a Excel: " + ex.Message, "Caja Registradora",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }

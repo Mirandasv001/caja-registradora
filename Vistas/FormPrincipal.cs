@@ -78,13 +78,16 @@ namespace CajaRegistradora.Vistas
             {
                 Text = "Cerrar Sesión",
                 FlatStyle = FlatStyle.Flat,
-                Size = new Size(110, 32),
+                Size = new Size(110, 36),
                 Cursor = Cursors.Hand,
-                BackColor = Color.FromArgb(0xC6, 0x28, 0x28),
+                BackColor = Color.FromArgb(0x1E, 0x3A, 0x5F),
                 ForeColor = EstiloUI.Blanco,
-                Font = EstiloUI.Etiqueta()
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold),
+                UseVisualStyleBackColor = false
             };
-            btnCerrar.FlatAppearance.BorderSize = 0;
+            btnCerrar.FlatAppearance.BorderSize = 1;
+            btnCerrar.FlatAppearance.BorderColor = Color.FromArgb(0x3B, 0x59, 0x84);
+            btnCerrar.FlatAppearance.MouseOverBackColor = Color.FromArgb(0x27, 0x49, 0x75);
             btnCerrar.Click += BtnCerrarSesion_Click;
 
             // --- Menú lateral ---
