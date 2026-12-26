@@ -26,6 +26,8 @@ namespace CajaRegistradora.Controles
         // Controles panel Productos
         private TextBox txtBuscar = null!;
         private DataGridView dgvProductos = null!;
+        private Panel lineProductosFooter = null!;
+        private Label lblInstruccion = null!;
 
         // Controles panel Carrito
         private DataGridView dgvCarrito = null!;
@@ -46,6 +48,8 @@ namespace CajaRegistradora.Controles
         private Button btnCobrar = null!;
         private Button btnLimpiarCarrito = null!;
         private Button btnAgregarProducto = null!;
+        private Button btnEditarProducto = null!;
+        private Button btnEliminarProducto = null!;
         private Button btnAgrMas = null!;
         private readonly Button[] _btnPagaRapida = new Button[5];
         private TextBox txtAgregado = null!;
@@ -117,24 +121,6 @@ namespace CajaRegistradora.Controles
             EstiloUI.EstablecerPlaceholder(txtBuscar, "Ej. A001 o nombre del producto...");
             panelProductos.Controls.Add(txtBuscar);
 
-            btnAgregarProducto = new Button
-            {
-                Text = "+ Agregar producto",
-                Location = new Point(12, 10),
-                Size = new Size(145, 30),
-                Cursor = Cursors.Hand,
-                BackColor = EstiloUI.Acento,
-                ForeColor = EstiloUI.Blanco,
-                FlatStyle = FlatStyle.Flat,
-                Font = EstiloUI.Etiqueta(),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Visible = true
-            };
-            btnAgregarProducto.FlatAppearance.BorderSize = 0;
-            btnAgregarProducto.Click += (_, _) => AbrirFormularioAgregarProducto();
-            btnAgregarProducto.BringToFront();
-            panelProductos.Controls.Add(btnAgregarProducto);
-
             dgvProductos = new DataGridView
             {
                 AllowUserToAddRows = false,
@@ -159,15 +145,63 @@ namespace CajaRegistradora.Controles
             };
             panelProductos.Controls.Add(dgvProductos);
 
-            var lblInstruccion = new Label
+            lineProductosFooter = new Panel { BackColor = Color.FromArgb(0xE2, 0xE8, 0xF0) };
+            panelProductos.Controls.Add(lineProductosFooter);
+
+            lblInstruccion = new Label
             {
-                Text = "Doble clic en un producto para agregar al carrito",
-                Font = EstiloUI.Etiqueta(),
-                ForeColor = Color.Gray,
+                Text = "Doble clic para agregar al carrito  •  Selecciona una fila para editar o eliminar",
+                Font = new Font(EstiloUI.FuenteBase, 8.8f, FontStyle.Regular),
+                ForeColor = Color.FromArgb(0x64, 0x74, 0x8B),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft
             };
             panelProductos.Controls.Add(lblInstruccion);
+
+            btnAgregarProducto = new Button
+            {
+                Text = "+ Agregar Producto",
+                Cursor = Cursors.Hand,
+                BackColor = EstiloUI.FondoOscuro,
+                ForeColor = EstiloUI.Blanco,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
+                UseVisualStyleBackColor = false
+            };
+            btnAgregarProducto.FlatAppearance.BorderSize = 0;
+            btnAgregarProducto.FlatAppearance.MouseOverBackColor = EstiloUI.HoverOscuro;
+            btnAgregarProducto.Click += (_, _) => AbrirFormularioProducto();
+            panelProductos.Controls.Add(btnAgregarProducto);
+
+            btnEditarProducto = new Button
+            {
+                Text = "Editar Producto",
+                Cursor = Cursors.Hand,
+                BackColor = EstiloUI.Acento,
+                ForeColor = EstiloUI.Blanco,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
+                UseVisualStyleBackColor = false
+            };
+            btnEditarProducto.FlatAppearance.BorderSize = 0;
+            btnEditarProducto.FlatAppearance.MouseOverBackColor = EstiloUI.AcentoHover;
+            btnEditarProducto.Click += (_, _) => EditarProductoSeleccionado();
+            panelProductos.Controls.Add(btnEditarProducto);
+
+            btnEliminarProducto = new Button
+            {
+                Text = "Eliminar Producto",
+                Cursor = Cursors.Hand,
+                BackColor = Color.FromArgb(0xC6, 0x28, 0x28),
+                ForeColor = EstiloUI.Blanco,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
+                UseVisualStyleBackColor = false
+            };
+            btnEliminarProducto.FlatAppearance.BorderSize = 0;
+            btnEliminarProducto.FlatAppearance.MouseOverBackColor = Color.FromArgb(0xB9, 0x1C, 0x1C);
+            btnEliminarProducto.Click += (_, _) => EliminarProductoSeleccionado();
+            panelProductos.Controls.Add(btnEliminarProducto);
 
             // ══════════════════════════════════════════════════════════════
             // Panel Carrito (derecha)
@@ -442,20 +476,32 @@ namespace CajaRegistradora.Controles
             txtBuscar.Location = new Point(pad, 74);
             txtBuscar.Size = new Size(anchoInternoIzq, 28);
 
+            int btnAccionAlto = 44;
+            int btnAccionGap = 10;
+            int btnAccionTop = panelProductos.ClientSize.Height - pad - btnAccionAlto;
+            int lblInstTop = btnAccionTop - 26;
+            int lineFooterTop = lblInstTop - 8;
+
             dgvProductos.Location = new Point(pad, 108);
-            dgvProductos.Size = new Size(anchoInternoIzq, altoUtil - 108 - 30);
+            dgvProductos.Size = new Size(anchoInternoIzq, Math.Max(120, lineFooterTop - 108 - 8));
 
-            var lblInstruccion = panelProductos.Controls.OfType<Label>().FirstOrDefault(l => l.Text == "Doble clic en un producto para agregar al carrito");
-            if (lblInstruccion != null)
-            {
-                lblInstruccion.Location = new Point(pad, dgvProductos.Bottom + 8);
-                lblInstruccion.Size = new Size(anchoInternoIzq, 22);
-            }
+            lineProductosFooter.Location = new Point(pad, lineFooterTop);
+            lineProductosFooter.Size = new Size(anchoInternoIzq, 1);
 
-            btnAgregarProducto.Top = 10;
-            btnAgregarProducto.Left = panelProductos.ClientSize.Width - btnAgregarProducto.Width - 15;
-            btnAgregarProducto.Size = new Size(145, 30);
-            btnAgregarProducto.BringToFront();
+            lblInstruccion.Location = new Point(pad, lblInstTop);
+            lblInstruccion.Size = new Size(anchoInternoIzq, 20);
+
+            int anchoBtn = (anchoInternoIzq - (btnAccionGap * 2)) / 3;
+            int anchoBtnUltimo = anchoInternoIzq - (anchoBtn * 2) - (btnAccionGap * 2);
+
+            btnAgregarProducto.Location = new Point(pad, btnAccionTop);
+            btnAgregarProducto.Size = new Size(anchoBtn, btnAccionAlto);
+
+            btnEditarProducto.Location = new Point(btnAgregarProducto.Right + btnAccionGap, btnAccionTop);
+            btnEditarProducto.Size = new Size(anchoBtn, btnAccionAlto);
+
+            btnEliminarProducto.Location = new Point(btnEditarProducto.Right + btnAccionGap, btnAccionTop);
+            btnEliminarProducto.Size = new Size(anchoBtnUltimo, btnAccionAlto);
 
             // --- Panel Carrito (derecha, resto del ancho) ---
             panelCarrito.Location = new Point(panelProductos.Right + gap, areaY);
@@ -770,14 +816,84 @@ namespace CajaRegistradora.Controles
             btnCobrar.Enabled = false;
         }
 
-        private void AbrirFormularioAgregarProducto()
+        private DataGridViewRow? ObtenerFilaProductoSeleccionada()
         {
+            if (dgvProductos.SelectedRows.Count > 0)
+                return dgvProductos.SelectedRows[0];
+            return dgvProductos.CurrentRow;
+        }
+
+        private void EditarProductoSeleccionado()
+        {
+            var fila = ObtenerFilaProductoSeleccionada();
+            if (fila == null)
+            {
+                MessageBox.Show("Selecciona una fila de la lista de productos para editar.", "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            int id = Convert.ToInt32(fila.Cells["Id"].Value);
+            string codigo = fila.Cells["Codigo"].Value?.ToString() ?? "";
+            string nombre = fila.Cells["Nombre"].Value?.ToString() ?? "";
+            decimal precio = Convert.ToDecimal(fila.Cells["Precio"].Value);
+            int stock = Convert.ToInt32(fila.Cells["Stock"].Value);
+
+            AbrirFormularioProducto(id, codigo, nombre, precio, stock);
+        }
+
+        private void EliminarProductoSeleccionado()
+        {
+            var fila = ObtenerFilaProductoSeleccionada();
+            if (fila == null)
+            {
+                MessageBox.Show("Debes seleccionar una fila de la lista para eliminar un producto.", "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            int id = Convert.ToInt32(fila.Cells["Id"].Value);
+            string codigo = fila.Cells["Codigo"].Value?.ToString() ?? "";
+            string nombre = fila.Cells["Nombre"].Value?.ToString() ?? "";
+
+            var confirmar = MessageBox.Show(
+                $"¿Estás seguro que deseas eliminar el producto \"{nombre}\" ({codigo})?",
+                "Confirmar eliminación",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning);
+            if (confirmar != DialogResult.Yes) return;
+
+            try
+            {
+                using var conexion = ConexionDB.ObtenerConexion();
+                using var cmd = conexion.CreateCommand();
+                cmd.CommandText = "UPDATE Productos SET Activo = 0 WHERE Id = $id;";
+                cmd.Parameters.AddWithValue("$id", id);
+                cmd.ExecuteNonQuery();
+
+                if (_carrito.RemoveAll(l => l.ProductoId == id) > 0)
+                    RefrescarCarrito();
+
+                CargarProductosDisponibles();
+                MessageBox.Show("Producto eliminado correctamente.", "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al eliminar el producto: " + ex.Message, "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void AbrirFormularioProducto(int? productoId = null, string codigoInicial = "", string nombreInicial = "", decimal precioInicial = 0m, int stockInicial = 0)
+        {
+            bool esEdicion = productoId.HasValue;
             int pad = 24;
             int w = 312;
 
             using var frm = new Form
             {
-                Text = "Agregar Producto",
+                Text = esEdicion ? "Editar Producto" : "Agregar Producto",
                 ClientSize = new Size(360, 306),
                 StartPosition = FormStartPosition.CenterParent,
                 FormBorderStyle = FormBorderStyle.FixedDialog,
@@ -790,7 +906,7 @@ namespace CajaRegistradora.Controles
             lblCodigo.Location = new Point(pad, 18);
             lblCodigo.AutoSize = true;
 
-            var txtCodigo = new TextBox();
+            var txtCodigo = new TextBox { Text = codigoInicial };
             EstiloUI.EstilizarEntrada(txtCodigo);
             EstiloUI.EstablecerPlaceholder(txtCodigo, "Ej. A001");
             txtCodigo.Location = new Point(pad, 38);
@@ -800,7 +916,7 @@ namespace CajaRegistradora.Controles
             lblNombre.Location = new Point(pad, 72);
             lblNombre.AutoSize = true;
 
-            var txtNombre = new TextBox();
+            var txtNombre = new TextBox { Text = nombreInicial };
             EstiloUI.EstilizarEntrada(txtNombre);
             EstiloUI.EstablecerPlaceholder(txtNombre, "Nombre del producto");
             txtNombre.Location = new Point(pad, 92);
@@ -810,7 +926,7 @@ namespace CajaRegistradora.Controles
             lblPrecio.Location = new Point(pad, 126);
             lblPrecio.AutoSize = true;
 
-            var txtPrecio = new TextBox();
+            var txtPrecio = new TextBox { Text = esEdicion ? precioInicial.ToString("0.00", CultureInfo.InvariantCulture) : "" };
             EstiloUI.EstilizarEntrada(txtPrecio);
             EstiloUI.EstablecerPlaceholder(txtPrecio, "0.00");
             txtPrecio.Location = new Point(pad, 146);
@@ -820,7 +936,7 @@ namespace CajaRegistradora.Controles
             lblStock.Location = new Point(pad, 180);
             lblStock.AutoSize = true;
 
-            var txtStock = new TextBox();
+            var txtStock = new TextBox { Text = esEdicion ? stockInicial.ToString(CultureInfo.InvariantCulture) : "" };
             EstiloUI.EstilizarEntrada(txtStock);
             EstiloUI.EstablecerPlaceholder(txtStock, "0");
             txtStock.Location = new Point(pad, 200);
@@ -828,13 +944,14 @@ namespace CajaRegistradora.Controles
 
             var btnGuardar = new Button
             {
-                Text = "Guardar",
+                Text = esEdicion ? "Guardar cambios" : "Guardar",
                 Location = new Point(pad, 246),
                 Size = new Size(150, 36),
                 Cursor = Cursors.Hand,
-                BackColor = Color.FromArgb(0x14, 0x28, 0x4B),
+                BackColor = EstiloUI.FondoOscuro,
                 ForeColor = EstiloUI.Blanco,
-                FlatStyle = FlatStyle.Flat
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
             };
             btnGuardar.FlatAppearance.BorderSize = 0;
 
@@ -844,41 +961,64 @@ namespace CajaRegistradora.Controles
                 Location = new Point(pad + 162, 246),
                 Size = new Size(150, 36),
                 Cursor = Cursors.Hand,
+                BackColor = Color.FromArgb(0xF1, 0xF5, 0xF9),
                 ForeColor = EstiloUI.FondoOscuro,
-                FlatStyle = FlatStyle.Flat
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
             };
-            btnCancelar.FlatAppearance.BorderSize = 0;
+            btnCancelar.FlatAppearance.BorderSize = 1;
+            btnCancelar.FlatAppearance.BorderColor = Color.FromArgb(0xCB, 0xD5, 0xE1);
 
             btnCancelar.Click += (_, _) => frm.Close();
 
             btnGuardar.Click += (_, _) =>
             {
-                if (string.IsNullOrWhiteSpace(txtNombre.Text) || string.IsNullOrWhiteSpace(txtCodigo.Text))
+                string codigo = txtCodigo.Text.Trim();
+                string nombre = txtNombre.Text.Trim();
+
+                if (string.IsNullOrWhiteSpace(nombre) || string.IsNullOrWhiteSpace(codigo))
                 {
                     MessageBox.Show("Código y nombre son obligatorios.", "Datos incompletos",
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
-                if (!decimal.TryParse(txtPrecio.Text.Trim(), System.Globalization.NumberStyles.Any, null, out decimal precio) || precio <= 0)
+                if (!IntentarParsearMonto(txtPrecio.Text, out decimal precio) || precio <= 0)
                 {
                     MessageBox.Show("El precio debe ser mayor a 0.", "Precio inválido",
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
-                int stock = string.IsNullOrWhiteSpace(txtStock.Text) ? 0 : int.Parse(txtStock.Text.Trim());
+                int stock = 0;
+                if (!string.IsNullOrWhiteSpace(txtStock.Text) && (!int.TryParse(txtStock.Text.Trim(), out stock) || stock < 0))
+                {
+                    MessageBox.Show("El stock debe ser un número entero mayor o igual a 0.", "Stock inválido",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
 
                 try
                 {
                     using var conexion = ConexionDB.ObtenerConexion();
                     using var cmd = conexion.CreateCommand();
-                    cmd.CommandText = @"
-                        INSERT INTO Productos (Codigo, Nombre, Precio, Stock, Activo)
-                        VALUES ($codigo, $nombre, $precio, $stock, $activo);";
-                    cmd.Parameters.AddWithValue("$codigo", txtCodigo.Text.Trim());
-                    cmd.Parameters.AddWithValue("$nombre", txtNombre.Text.Trim());
+                    if (esEdicion)
+                    {
+                        cmd.CommandText = @"
+                            UPDATE Productos
+                            SET Codigo = $codigo, Nombre = $nombre, Precio = $precio, Stock = $stock
+                            WHERE Id = $id;";
+                        cmd.Parameters.AddWithValue("$id", productoId!.Value);
+                    }
+                    else
+                    {
+                        cmd.CommandText = @"
+                            INSERT INTO Productos (Codigo, Nombre, Precio, Stock, Activo)
+                            VALUES ($codigo, $nombre, $precio, $stock, $activo);";
+                        cmd.Parameters.AddWithValue("$activo", 1);
+                    }
+                    cmd.Parameters.AddWithValue("$codigo", codigo);
+                    cmd.Parameters.AddWithValue("$nombre", nombre);
                     cmd.Parameters.AddWithValue("$precio", precio);
                     cmd.Parameters.AddWithValue("$stock", stock);
-                    cmd.Parameters.AddWithValue("$activo", 1);
                     cmd.ExecuteNonQuery();
                 }
                 catch (SqliteException ex) when (ex.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase))
@@ -894,10 +1034,27 @@ namespace CajaRegistradora.Controles
                     return;
                 }
 
+                if (esEdicion)
+                {
+                    int idx = _carrito.FindIndex(l => l.ProductoId == productoId!.Value);
+                    if (idx >= 0)
+                    {
+                        var linea = _carrito[idx];
+                        _carrito[idx] = linea with
+                        {
+                            Codigo = codigo,
+                            Producto = nombre,
+                            PrecioUnitario = precio,
+                            Subtotal = precio * linea.Cantidad
+                        };
+                        RefrescarCarrito();
+                    }
+                }
+
                 frm.Close();
                 CargarProductosDisponibles();
-                MessageBox.Show("Producto agregado correctamente.", "Caja Registradora",
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(esEdicion ? "Producto actualizado correctamente." : "Producto agregado correctamente.",
+                    "Caja Registradora", MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
             frm.Controls.Add(lblCodigo);
