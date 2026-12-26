@@ -1,5 +1,8 @@
+using System; 
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
@@ -116,11 +119,70 @@ namespace CajaRegistradora
 
         public static string FormatoMoneda(decimal valor) => valor.ToString("C2", new CultureInfo("es-MX"));
 
+        private static Icon? _iconoApp;
+        private static bool _iconoIntentado;
+
+        /// <summary>Convierte Imagen/Logo.jpeg en un Icon para barra de título y barra de tareas.</summary>
+        public static Icon? ObtenerIconoAplicacion()
+        {
+            if (_iconoIntentado) return _iconoApp;
+            _iconoIntentado = true;
+
+            try
+            {
+                string[] rutasCandidatas =
+                {
+                    Path.Combine(AppContext.BaseDirectory, "Imagen", "Logo.jpeg"),
+                    Path.Combine(Directory.GetCurrentDirectory(), "Imagen", "Logo.jpeg")
+                };
+
+                foreach (var ruta in rutasCandidatas)
+                {
+                    if (!File.Exists(ruta)) continue;
+
+                    byte[] bytes = File.ReadAllBytes(ruta);
+                    using var ms = new MemoryStream(bytes);
+                    using var origen = Image.FromStream(ms);
+                    using var bmp = new Bitmap(64, 64);
+                    using (var g = Graphics.FromImage(bmp))
+                    {
+                        g.Clear(FondoOscuro);
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.SmoothingMode = SmoothingMode.HighQuality;
+                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                        g.DrawImage(origen, new Rectangle(0, 0, 64, 64));
+                    }
+
+                    IntPtr hIcon = bmp.GetHicon();
+                    try
+                    {
+                        using var tempIcon = Icon.FromHandle(hIcon);
+                        _iconoApp = (Icon)tempIcon.Clone();
+                    }
+                    finally
+                    {
+                        NativeMethods.DestroyIcon(hIcon);
+                    }
+                    return _iconoApp;
+                }
+            }
+            catch
+            {
+                // Si falla la carga, se conserva el ícono por defecto sin interrumpir la app
+            }
+
+            return null;
+        }
+
         internal static class NativeMethods
         {
             public const int EM_SETCUEBANNER = 0x1501;
             [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
             public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+
+            [DllImport("user32.dll", SetLastError = true)]
+            [return: MarshalAs(UnmanagedType.Bool)]
+            public static extern bool DestroyIcon(IntPtr hIcon);
         }
     }
 }

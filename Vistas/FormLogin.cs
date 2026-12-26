@@ -33,7 +33,7 @@ namespace CajaRegistradora.Vistas
 
         private void InitializeComponent()
         {
-            Text = "Caja Registradora — Iniciar Sesión";
+            Text = "CAJA REGISTRADORA — Iniciar Sesión";
             ClientSize = new Size(680, 440);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -41,6 +41,8 @@ namespace CajaRegistradora.Vistas
             MinimizeBox = false;
             BackColor = EstiloUI.Blanco;
             Font = EstiloUI.Etiqueta();
+            var icono = EstiloUI.ObtenerIconoAplicacion();
+            if (icono != null) Icon = icono;
 
             // ══════════════════════════════════════════════════════════════
             //  Panel Izquierdo — Identidad / Marca

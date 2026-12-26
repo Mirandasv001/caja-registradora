@@ -75,6 +75,7 @@ namespace CajaRegistradora.Controles
             dgvProductos.CellDoubleClick += DgvProductos_CellDoubleClick;
             dgvProductos.CellFormatting += DgvProductos_CellFormatting;
             dgvCarrito.CellEndEdit += DgvCarrito_CellEndEdit;
+            dgvCarrito.DataError += (_, e) => { e.ThrowException = false; };
             btnCobrar.Click += BtnCobrar_Click;
             btnLimpiarCarrito.Click += (_, _) => LimpiarCarrito();
             txtPagaCon.TextChanged += (_, _) => CalcularVuelto();
@@ -349,9 +350,8 @@ namespace CajaRegistradora.Controles
             btnAgrMas.FlatAppearance.BorderColor = Color.FromArgb(0xCB, 0xD5, 0xE1);
             btnAgrMas.Click += (_, _) =>
             {
-                if (decimal.TryParse(txtAgregado.Text.Replace("$", "").Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal val) ||
-                    decimal.TryParse(txtAgregado.Text.Replace("$", "").Trim(), NumberStyles.Any, CultureInfo.CurrentCulture, out val))
-                    txtAgregado.Text = (val + 0.10m).ToString("0.00", CultureInfo.InvariantCulture);
+                decimal val = IntentarParsearMonto(txtAgregado.Text, out decimal parsed) && parsed >= 0m ? parsed : 0m;
+                txtAgregado.Text = (val + 0.10m).ToString("0.00", CultureInfo.InvariantCulture);
             };
             cajaTotales.Controls.Add(btnAgrMas);
 
@@ -643,7 +643,6 @@ namespace CajaRegistradora.Controles
         public void Actualizar()
         {
             CargarProductosDisponibles();
-            LimpiarCarrito();
         }
 
         private void CargarProductosDisponibles()
@@ -784,11 +783,19 @@ namespace CajaRegistradora.Controles
 
         private void DgvCarrito_CellClick(object? sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0) return;
+            if (e.RowIndex < 0 || e.RowIndex >= _carrito.Count) return;
             if (dgvCarrito.Columns[e.ColumnIndex] is DataGridViewButtonColumn)
             {
-                _carrito.RemoveAt(e.RowIndex);
-                RefrescarCarrito();
+                int idx = e.RowIndex;
+                dgvCarrito.EndEdit();
+                BeginInvoke(new Action(() =>
+                {
+                    if (idx >= 0 && idx < _carrito.Count)
+                    {
+                        _carrito.RemoveAt(idx);
+                        RefrescarCarrito();
+                    }
+                }));
             }
         }
 
@@ -797,28 +804,35 @@ namespace CajaRegistradora.Controles
             if (e.RowIndex < 0 || e.RowIndex >= _carrito.Count) return;
             if (dgvCarrito.Columns[e.ColumnIndex].Name != "Cantidad") return;
 
-            string valor = dgvCarrito.Rows[e.RowIndex].Cells["Cantidad"].Value?.ToString() ?? "";
+            var linea = _carrito[e.RowIndex];
+            var filaGrid = dgvCarrito.Rows[e.RowIndex];
+            string valor = filaGrid.Cells["Cantidad"].Value?.ToString()?.Trim() ?? "";
+
             if (!int.TryParse(valor, out int nuevaCantidad) || nuevaCantidad < 1)
             {
-                MessageBox.Show("La cantidad debe ser un número mayor a 0.", "Cantidad inválida",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                RefrescarCarrito();
+                filaGrid.Cells["Cantidad"].Value = linea.Cantidad;
+                BeginInvoke(new Action(() =>
+                    MessageBox.Show("La cantidad debe ser un número mayor a 0.", "Cantidad inválida",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning)));
                 return;
             }
 
-            var linea = _carrito[e.RowIndex];
             int stockDisponible = ObtenerStockActualEnDB(linea.ProductoId);
             if (nuevaCantidad > stockDisponible)
             {
-                MessageBox.Show(
-                    $"No puedes vender {nuevaCantidad} unidad(es) de \"{linea.Producto}\".\nStock disponible: {stockDisponible} unidad(es).",
-                    "Stock insuficiente", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                RefrescarCarrito();
+                filaGrid.Cells["Cantidad"].Value = linea.Cantidad;
+                BeginInvoke(new Action(() =>
+                    MessageBox.Show(
+                        $"No puedes vender {nuevaCantidad} unidad(es) de \"{linea.Producto}\".\nStock disponible: {stockDisponible} unidad(es).",
+                        "Stock insuficiente", MessageBoxButtons.OK, MessageBoxIcon.Warning)));
                 return;
             }
 
-            _carrito[e.RowIndex] = linea with { Cantidad = nuevaCantidad, Subtotal = linea.PrecioUnitario * nuevaCantidad };
-            RefrescarCarrito();
+            decimal nuevoSubtotal = linea.PrecioUnitario * nuevaCantidad;
+            _carrito[e.RowIndex] = linea with { Cantidad = nuevaCantidad, Subtotal = nuevoSubtotal };
+            filaGrid.Cells["Cantidad"].Value = nuevaCantidad;
+            filaGrid.Cells["Subtotal"].Value = nuevoSubtotal;
+            ActualizarTotalesCarrito();
         }
 
         private void RefrescarCarrito()
@@ -826,9 +840,13 @@ namespace CajaRegistradora.Controles
             dgvCarrito.Rows.Clear();
             foreach (var l in _carrito)
             {
-                int fila = dgvCarrito.Rows.Add(l.Codigo, l.Producto, l.PrecioUnitario.ToString("C2"), l.Cantidad, l.Subtotal.ToString("C2"), "Quitar");
-                dgvCarrito.Rows[fila].Cells["PrecioUnitario"].Value = l.PrecioUnitario;
+                dgvCarrito.Rows.Add(l.Codigo, l.Producto, l.PrecioUnitario, l.Cantidad, l.Subtotal, "Quitar");
             }
+            ActualizarTotalesCarrito();
+        }
+
+        private void ActualizarTotalesCarrito()
+        {
             lblTotalMonto.Text = ObtenerTotalFinal().ToString("C2", new CultureInfo("es-MX"));
             CalcularVuelto();
         }
@@ -838,8 +856,8 @@ namespace CajaRegistradora.Controles
             decimal subtotal = 0;
             foreach (var l in _carrito) subtotal += l.Subtotal;
             decimal agregado = 0;
-            if (!string.IsNullOrWhiteSpace(txtAgregado?.Text))
-                decimal.TryParse(txtAgregado.Text.Replace("$", "").Trim(), NumberStyles.Any, null, out agregado);
+            if (!string.IsNullOrWhiteSpace(txtAgregado?.Text) && IntentarParsearMonto(txtAgregado.Text, out decimal parsed) && parsed > 0m)
+                agregado = parsed;
             return subtotal + agregado;
         }
 
@@ -1165,14 +1183,7 @@ namespace CajaRegistradora.Controles
         private void RecalcularTotalConAgregado()
         {
             if (txtAgregado == null || lblTotalMonto == null) return;
-            decimal subtotal = 0;
-            foreach (var l in _carrito) subtotal += l.Subtotal;
-            decimal agregado = 0;
-            if (!string.IsNullOrWhiteSpace(txtAgregado.Text))
-                decimal.TryParse(txtAgregado.Text.Replace("$", "").Trim(), NumberStyles.Any, null, out agregado);
-            decimal totalFinal = subtotal + agregado;
-            lblTotalMonto.Text = totalFinal.ToString("C2", new CultureInfo("es-MX"));
-            CalcularVuelto();
+            ActualizarTotalesCarrito();
         }
 
         private void BtnCobrar_Click(object? sender, EventArgs e)

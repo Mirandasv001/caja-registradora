@@ -27,14 +27,17 @@ namespace CajaRegistradora.Vistas
         private UcCaja? _vistaCaja;
         private UcProductos? _vistaProductos;
         private UcHistorial? _vistaHistorial;
+        private Button? _botonActivo;
 
         public FormPrincipal()
         {
-            Text = "Caja Registradora — Punto de Venta";
+            Text = "CAJA REGISTRADORA — Punto de Venta";
             Size = new Size(1100, 700);
             MinimumSize = new Size(950, 600);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = EstiloUI.FondoClaro;
+            var icono = EstiloUI.ObtenerIconoAplicacion();
+            if (icono != null) Icon = icono;
 
             ConstruirInterfaz();
             AjustarDiseno();
@@ -155,18 +158,18 @@ namespace CajaRegistradora.Vistas
 
             // Título de la app en el menú lateral (arriba del logo)
             lblApp.Text = "CAJA REGISTRADORA";
-            lblApp.Location = new Point(8, 16);
-            lblApp.Width = panelMenu.Width - 16;
-            lblApp.Height = 36;
+            lblApp.Location = new Point(6, 12);
+            lblApp.Width = panelMenu.Width - 12;
+            lblApp.Height = 46;
             lblApp.AutoSize = false;
-            lblApp.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+            lblApp.Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold);
             lblApp.ForeColor = Color.White;
             lblApp.TextAlign = ContentAlignment.MiddleCenter;
 
             // Marco con logo centrado entre el título y los botones
             int tamanoLogo = 140;
             panelMarcoLogo.Size = new Size(tamanoLogo, tamanoLogo);
-            panelMarcoLogo.Location = new Point((panelMenu.Width - tamanoLogo) / 2, lblApp.Bottom + 12);
+            panelMarcoLogo.Location = new Point((panelMenu.Width - tamanoLogo) / 2, lblApp.Bottom + 10);
             panelMarcoLogo.Invalidate();
 
             // Ocultar/reducir la barra superior para aprovechar espacio
@@ -228,7 +231,7 @@ namespace CajaRegistradora.Vistas
                 UseVisualStyleBackColor = false
             };
             btn.MouseEnter += (_, _) => btn.BackColor = EstiloUI.HoverOscuro;
-            btn.MouseLeave += (_, _) => btn.BackColor = EstiloUI.FondoOscuro;
+            btn.MouseLeave += (_, _) => btn.BackColor = ReferenceEquals(btn, _botonActivo) ? EstiloUI.HoverOscuro : EstiloUI.FondoOscuro;
             return btn;
         }
 
@@ -253,6 +256,7 @@ namespace CajaRegistradora.Vistas
 
         private void ResaltarBoton(Button activo)
         {
+            _botonActivo = activo;
             foreach (var b in new[] { btnCaja, btnProductos, btnHistorial })
             {
                 bool esActivo = ReferenceEquals(b, activo);
