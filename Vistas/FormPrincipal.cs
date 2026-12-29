@@ -35,6 +35,7 @@ namespace CajaRegistradora.Vistas
             Size = new Size(1100, 700);
             MinimumSize = new Size(950, 600);
             StartPosition = FormStartPosition.CenterScreen;
+            WindowState = FormWindowState.Maximized;
             BackColor = EstiloUI.FondoClaro;
             var icono = EstiloUI.ObtenerIconoAplicacion();
             if (icono != null) Icon = icono;

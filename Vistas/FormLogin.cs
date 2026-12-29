@@ -285,35 +285,11 @@ namespace CajaRegistradora.Vistas
             btnIngresar.Click += BtnIngresar_Click;
             panelFormulario.Controls.Add(btnIngresar);
 
-            // --- Tarjeta sutil de credenciales de acceso ---
-            var panelCredenciales = new Panel
-            {
-                Location = new Point(x, 346),
-                Size = new Size(w, 32),
-                BackColor = EstiloUI.FondoClaro
-            };
-            panelCredenciales.Paint += (_, e) =>
-            {
-                using var pen = new Pen(Color.FromArgb(0xE2, 0xE8, 0xF0), 1f);
-                e.Graphics.DrawRectangle(pen, 0, 0, panelCredenciales.Width - 1, panelCredenciales.Height - 1);
-            };
-            panelFormulario.Controls.Add(panelCredenciales);
-
-            var lblCredenciales = new Label
-            {
-                Text = "Demo  •  Usuario: admin   |   Contraseña: 1234",
-                Dock = DockStyle.Fill,
-                Font = new Font(EstiloUI.FuenteBase, 8.5f, FontStyle.Regular),
-                ForeColor = Color.FromArgb(0x64, 0x74, 0x8B),
-                TextAlign = ContentAlignment.MiddleCenter
-            };
-            panelCredenciales.Controls.Add(lblCredenciales);
-
             // --- Enlace Salir del sistema ---
             lnkSalir = new LinkLabel
             {
                 Text = "Salir del sistema",
-                Location = new Point(x, 392),
+                Location = new Point(x, 352),
                 Size = new Size(w, 24),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleCenter,

@@ -22,10 +22,20 @@ namespace CajaRegistradora.Controles
         private Button btnLimpiarHistorial = null!;
         private DataGridView dgvVentas = null!;
 
+        private Panel panelKpis = null!;
+        private readonly Panel[] _tarjetasKpi = new Panel[4];
+        private Label lblKpiHoyValor = null!;
+        private Label lblKpiHoySub = null!;
+        private Label lblKpiRangoValor = null!;
+        private Label lblKpiRangoSub = null!;
+        private Label lblKpiTicketValor = null!;
+        private Label lblKpiTicketSub = null!;
+        private Label lblKpiEfectivoValor = null!;
+        private Label lblKpiEfectivoSub = null!;
+
         private Panel panelPie = null!;
         private Panel linePie = null!;
         private Label lblResumenRapido = null!;
-        private Button btnVerTotal = null!;
         private Button btnVerDetalle = null!;
         private Button btnEliminarVenta = null!;
 
@@ -42,7 +52,6 @@ namespace CajaRegistradora.Controles
 
             btnExportarExcel.Click += BtnExportarExcel_Click;
             btnLimpiarHistorial.Click += BtnLimpiarHistorial_Click;
-            btnVerTotal.Click += BtnVerTotal_Click;
             btnVerDetalle.Click += BtnVerDetalle_Click;
             btnEliminarVenta.Click += BtnEliminarVenta_Click;
             dgvVentas.CellDoubleClick += (_, _) => BtnVerDetalle_Click(null, EventArgs.Empty);
@@ -152,20 +161,33 @@ namespace CajaRegistradora.Controles
             btnExportarExcel.FlatAppearance.MouseOverBackColor = Color.FromArgb(0x15, 0x80, 0x3D);
             panelEncabezado.Controls.Add(btnExportarExcel);
 
-            btnLimpiarHistorial = new Button
-            {
-                Text = "Limpiar Historial",
-                Size = new Size(150, 34),
-                Cursor = Cursors.Hand,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(0xC6, 0x28, 0x28),
-                ForeColor = EstiloUI.Blanco,
-                Font = new Font(EstiloUI.FuenteBase, 9.2f, FontStyle.Bold),
-                UseVisualStyleBackColor = false
-            };
-            btnLimpiarHistorial.FlatAppearance.BorderSize = 0;
-            btnLimpiarHistorial.FlatAppearance.MouseOverBackColor = Color.FromArgb(0xB9, 0x1C, 0x1C);
+            btnLimpiarHistorial = new Button { Text = "Limpiar Historial", Size = new Size(146, 34) };
+            EstiloUI.EstilizarBotonContorno(
+                btnLimpiarHistorial,
+                colorTexto: Color.FromArgb(0xC6, 0x28, 0x28),
+                colorBorde: Color.FromArgb(0xFC, 0xA5, 0xA5),
+                colorHover: Color.FromArgb(0xFE, 0xF2, 0xF2));
+            btnLimpiarHistorial.Height = 34;
             panelEncabezado.Controls.Add(btnLimpiarHistorial);
+
+            // ══════════════════════════════════════════════════════════════
+            // Tarjetas KPI (Vendido Hoy | Ventas del Rango | Ticket Promedio | Efectivo en Caja)
+            // ══════════════════════════════════════════════════════════════
+            panelKpis = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 104,
+                BackColor = EstiloUI.Blanco,
+                Padding = new Padding(0, 6, 0, 14)
+            };
+            panelContenedor.Controls.Add(panelKpis);
+
+            _tarjetasKpi[0] = CrearTarjetaKpi("VENDIDO HOY", Color.FromArgb(0x16, 0xA3, 0x4A), out lblKpiHoyValor, out lblKpiHoySub);
+            _tarjetasKpi[1] = CrearTarjetaKpi("VENTAS DEL RANGO", Color.FromArgb(0x1E, 0x29, 0x3B), out lblKpiRangoValor, out lblKpiRangoSub);
+            _tarjetasKpi[2] = CrearTarjetaKpi("TICKET PROMEDIO", Color.FromArgb(0x25, 0x63, 0xEB), out lblKpiTicketValor, out lblKpiTicketSub);
+            _tarjetasKpi[3] = CrearTarjetaKpi("EFECTIVO EN CAJA", Color.FromArgb(0x0F, 0x76, 0x6E), out lblKpiEfectivoValor, out lblKpiEfectivoSub);
+            foreach (var tarjeta in _tarjetasKpi)
+                panelKpis.Controls.Add(tarjeta);
 
             // ══════════════════════════════════════════════════════════════
             // Tabla de Ventas
@@ -178,24 +200,11 @@ namespace CajaRegistradora.Controles
                 AllowUserToResizeRows = false,
                 AutoGenerateColumns = false,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                BackgroundColor = EstiloUI.Blanco,
-                BorderStyle = BorderStyle.None,
-                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
-                EnableHeadersVisualStyles = false,
-                MultiSelect = false,
                 ReadOnly = true,
-                RowHeadersVisible = false,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 ScrollBars = ScrollBars.Vertical,
-                ColumnHeadersVisible = true,
-                ColumnHeadersHeight = 38,
-                RowTemplate = { Height = 36 },
-                CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(0xE2, 0xE8, 0xF0),
-                AlternatingRowsDefaultCellStyle = { BackColor = Color.FromArgb(0xF8, 0xFA, 0xFC) },
-                DefaultCellStyle = { SelectionBackColor = Color.FromArgb(0xDB, 0xEA, 0xFE), SelectionForeColor = Color.FromArgb(0x0F, 0x17, 0x2A) },
-                ColumnHeadersDefaultCellStyle = { BackColor = Color.FromArgb(0x1E, 0x29, 0x3B), ForeColor = EstiloUI.Blanco, Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold), Alignment = DataGridViewContentAlignment.MiddleLeft }
+                ColumnHeadersVisible = true
             };
+            EstiloUI.EstilizarTablaModerna(dgvVentas);
             panelContenedor.Controls.Add(dgvVentas);
 
             var colId = new DataGridViewTextBoxColumn
@@ -211,46 +220,50 @@ namespace CajaRegistradora.Controles
                 Name = "Fecha",
                 HeaderText = "Fecha y Hora",
                 DataPropertyName = "Fecha",
-                FillWeight = 22,
+                FillWeight = 28,
                 ReadOnly = true,
                 DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleLeft }
             };
+            colFecha.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleLeft;
             var colTotal = new DataGridViewTextBoxColumn
             {
                 Name = "Total",
                 HeaderText = "Total Venta",
                 DataPropertyName = "Total",
-                FillWeight = 16,
-                DefaultCellStyle = { Format = "C2", Alignment = DataGridViewContentAlignment.MiddleRight },
+                FillWeight = 24,
+                DefaultCellStyle = { Format = "C2", Alignment = DataGridViewContentAlignment.MiddleRight, Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold) },
                 ReadOnly = true
             };
+            colTotal.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
             var colPagaCon = new DataGridViewTextBoxColumn
             {
                 Name = "PagaCon",
                 HeaderText = "Monto Recibido",
                 DataPropertyName = "Paga con",
-                FillWeight = 16,
+                FillWeight = 24,
                 DefaultCellStyle = { Format = "C2", Alignment = DataGridViewContentAlignment.MiddleRight },
                 ReadOnly = true
             };
+            colPagaCon.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
             var colVuelto = new DataGridViewTextBoxColumn
             {
                 Name = "Vuelto",
                 HeaderText = "Cambio / Vuelto",
                 DataPropertyName = "Vuelto",
-                FillWeight = 16,
+                FillWeight = 24,
                 DefaultCellStyle = { Format = "C2", Alignment = DataGridViewContentAlignment.MiddleRight },
                 ReadOnly = true
             };
+            colVuelto.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
             dgvVentas.Columns.AddRange(colId, colFecha, colTotal, colPagaCon, colVuelto);
 
             // ══════════════════════════════════════════════════════════════
-            // Pie de acciones: Ver Total | Ver Detalle | Eliminar Venta
+            // Pie de acciones: Resumen a la izquierda | Ver Detalle | Eliminar Venta a la derecha
             // ══════════════════════════════════════════════════════════════
             panelPie = new Panel
             {
                 Dock = DockStyle.Bottom,
-                Height = 86,
+                Height = 58,
                 BackColor = EstiloUI.Blanco
             };
             panelContenedor.Controls.Add(panelPie);
@@ -263,7 +276,7 @@ namespace CajaRegistradora.Controles
 
             lblResumenRapido = new Label
             {
-                Text = "0 venta(s) encontrada(s)  •  Selecciona una fila para ver detalle o eliminar",
+                Text = "0 venta(s) encontrada(s)  •  Doble clic en una fila para ver detalle",
                 Font = new Font(EstiloUI.FuenteBase, 8.8f, FontStyle.Regular),
                 ForeColor = Color.FromArgb(0x64, 0x74, 0x8B),
                 AutoSize = false,
@@ -271,48 +284,19 @@ namespace CajaRegistradora.Controles
             };
             panelPie.Controls.Add(lblResumenRapido);
 
-            btnVerTotal = new Button
-            {
-                Text = "Ver Total de Ventas",
-                Cursor = Cursors.Hand,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(0x16, 0xA3, 0x4A),
-                ForeColor = EstiloUI.Blanco,
-                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
-                UseVisualStyleBackColor = false
-            };
-            btnVerTotal.FlatAppearance.BorderSize = 0;
-            btnVerTotal.FlatAppearance.MouseOverBackColor = Color.FromArgb(0x15, 0x80, 0x3D);
-            panelPie.Controls.Add(btnVerTotal);
-
-            btnVerDetalle = new Button
-            {
-                Text = "Ver Detalle de Venta",
-                Cursor = Cursors.Hand,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = EstiloUI.FondoOscuro,
-                ForeColor = EstiloUI.Blanco,
-                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
-                UseVisualStyleBackColor = false
-            };
-            btnVerDetalle.FlatAppearance.BorderSize = 0;
-            btnVerDetalle.FlatAppearance.MouseOverBackColor = EstiloUI.HoverOscuro;
+            btnVerDetalle = new Button { Text = "Ver Detalle" };
+            EstiloUI.EstilizarBotonContorno(btnVerDetalle);
             panelPie.Controls.Add(btnVerDetalle);
 
-            btnEliminarVenta = new Button
-            {
-                Text = "Eliminar Venta",
-                Cursor = Cursors.Hand,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(0xC6, 0x28, 0x28),
-                ForeColor = EstiloUI.Blanco,
-                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
-                UseVisualStyleBackColor = false
-            };
-            btnEliminarVenta.FlatAppearance.BorderSize = 0;
-            btnEliminarVenta.FlatAppearance.MouseOverBackColor = Color.FromArgb(0xB9, 0x1C, 0x1C);
+            btnEliminarVenta = new Button { Text = "Eliminar Venta" };
+            EstiloUI.EstilizarBotonContorno(
+                btnEliminarVenta,
+                colorTexto: Color.FromArgb(0xC6, 0x28, 0x28),
+                colorBorde: Color.FromArgb(0xFC, 0xA5, 0xA5),
+                colorHover: Color.FromArgb(0xFE, 0xF2, 0xF2));
             panelPie.Controls.Add(btnEliminarVenta);
 
+            panelKpis.BringToFront();
             dgvVentas.BringToFront();
         }
 
@@ -352,28 +336,92 @@ namespace CajaRegistradora.Controles
                 dtpHasta.Location = new Point(lblHasta.Right + 6, 15);
             }
 
-            // Pie: línea divisoria + texto guía + 3 botones uniformes a todo lo ancho
+            // Tarjetas KPI: 4 tarjetas distribuidas proporcionalmente
+            if (panelKpis != null)
+            {
+                int wKpi = panelKpis.ClientSize.Width;
+                int kpiGap = 12;
+                int kpiAlto = 84;
+                int kpiAncho = (wKpi - (kpiGap * 3)) / 4;
+                int xKpi = 0;
+                for (int i = 0; i < _tarjetasKpi.Length; i++)
+                {
+                    int anchoActual = (i == _tarjetasKpi.Length - 1) ? (wKpi - xKpi) : kpiAncho;
+                    _tarjetasKpi[i].Location = new Point(xKpi, 4);
+                    _tarjetasKpi[i].Size = new Size(Math.Max(140, anchoActual), kpiAlto);
+                    xKpi += anchoActual + kpiGap;
+                }
+            }
+
+            // Pie: línea divisoria + texto guía a la izquierda + botones compactos a la derecha
             int wPie = panelPie.ClientSize.Width;
-            linePie.Location = new Point(0, 6);
+            linePie.Location = new Point(0, 4);
             linePie.Size = new Size(wPie, 1);
 
-            lblResumenRapido.Location = new Point(0, 14);
-            lblResumenRapido.Size = new Size(wPie, 20);
+            int btnTop = 16;
+            int btnAlto = 36;
+            int gap = 10;
+            int wEliminar = 138;
+            int wDetalle = 126;
 
-            int btnTop = 40;
-            int btnAlto = 44;
-            int gap = 14;
-            int anchoBtn = (wPie - (gap * 2)) / 3;
-            int anchoUltimo = wPie - (anchoBtn * 2) - (gap * 2);
+            btnEliminarVenta.Size = new Size(wEliminar, btnAlto);
+            btnEliminarVenta.Location = new Point(wPie - wEliminar, btnTop);
 
-            btnVerTotal.Location = new Point(0, btnTop);
-            btnVerTotal.Size = new Size(anchoBtn, btnAlto);
+            btnVerDetalle.Size = new Size(wDetalle, btnAlto);
+            btnVerDetalle.Location = new Point(btnEliminarVenta.Left - gap - wDetalle, btnTop);
 
-            btnVerDetalle.Location = new Point(btnVerTotal.Right + gap, btnTop);
-            btnVerDetalle.Size = new Size(anchoBtn, btnAlto);
+            lblResumenRapido.Location = new Point(0, btnTop);
+            lblResumenRapido.Size = new Size(Math.Max(120, btnVerDetalle.Left - 16), btnAlto);
+        }
 
-            btnEliminarVenta.Location = new Point(btnVerDetalle.Right + gap, btnTop);
-            btnEliminarVenta.Size = new Size(anchoUltimo, btnAlto);
+        private static Panel CrearTarjetaKpi(string titulo, Color colorAcento, out Label lblValor, out Label lblSubtitulo)
+        {
+            var card = new Panel
+            {
+                BackColor = Color.FromArgb(0xF8, 0xFA, 0xFC),
+                Padding = new Padding(14, 10, 12, 10)
+            };
+            card.Paint += (_, e) =>
+            {
+                using var pen = new Pen(Color.FromArgb(0xE2, 0xE8, 0xF0), 1f);
+                e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
+                using var brush = new SolidBrush(colorAcento);
+                e.Graphics.FillRectangle(brush, 0, 0, 4, card.Height);
+            };
+
+            var lblTit = new Label
+            {
+                Text = titulo,
+                Dock = DockStyle.Top,
+                Height = 16,
+                Font = new Font(EstiloUI.FuenteBase, 7.8f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0x64, 0x74, 0x8B),
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+
+            lblValor = new Label
+            {
+                Text = "$0.00",
+                Dock = DockStyle.Fill,
+                Font = new Font(EstiloUI.FuenteBase, 15.5f, FontStyle.Bold),
+                ForeColor = colorAcento,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+
+            lblSubtitulo = new Label
+            {
+                Text = "0 venta(s)",
+                Dock = DockStyle.Bottom,
+                Height = 16,
+                Font = new Font(EstiloUI.FuenteBase, 8f, FontStyle.Regular),
+                ForeColor = Color.FromArgb(0x64, 0x74, 0x8B),
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+
+            card.Controls.Add(lblValor);
+            card.Controls.Add(lblTit);
+            card.Controls.Add(lblSubtitulo);
+            return card;
         }
 
         private void DtpFecha_ValueChanged(object? sender, EventArgs e)
@@ -423,7 +471,50 @@ namespace CajaRegistradora.Controles
                 dgvVentas.DataSource = tabla;
 
                 int cantidad = tabla.Rows.Count;
-                lblResumenRapido.Text = $"{cantidad:N0} venta(s) en el rango seleccionado  •  Selecciona una fila para ver detalle o eliminar";
+                decimal totalRango = 0m;
+                decimal recibidoRango = 0m;
+                decimal vueltoRango = 0m;
+                foreach (DataRow fila in tabla.Rows)
+                {
+                    totalRango += Convert.ToDecimal(fila["Total"]);
+                    recibidoRango += Convert.ToDecimal(fila["Paga con"]);
+                    vueltoRango += Convert.ToDecimal(fila["Vuelto"]);
+                }
+                decimal ticketPromedio = cantidad > 0 ? totalRango / cantidad : 0m;
+                decimal efectivoNeto = Math.Max(0m, recibidoRango - vueltoRango);
+
+                // Vendido hoy (independiente del rango filtrado)
+                decimal vendidoHoy = 0m;
+                int ventasHoy = 0;
+                using (var cmdHoy = conexion.CreateCommand())
+                {
+                    string hoyInicio = DateTime.Today.ToString("yyyy-MM-dd 00:00:00", CultureInfo.InvariantCulture);
+                    string hoyFin = DateTime.Today.ToString("yyyy-MM-dd 23:59:59", CultureInfo.InvariantCulture);
+                    cmdHoy.CommandText = "SELECT COUNT(*), IFNULL(SUM(Total), 0) FROM Ventas WHERE Fecha >= $d AND Fecha <= $h;";
+                    cmdHoy.Parameters.AddWithValue("$d", hoyInicio);
+                    cmdHoy.Parameters.AddWithValue("$h", hoyFin);
+                    using var lectorHoy = cmdHoy.ExecuteReader();
+                    if (lectorHoy.Read())
+                    {
+                        ventasHoy = lectorHoy.GetInt32(0);
+                        vendidoHoy = lectorHoy.GetDecimal(1);
+                    }
+                }
+
+                var cultura = new CultureInfo("es-MX");
+                lblKpiHoyValor.Text = vendidoHoy.ToString("C2", cultura);
+                lblKpiHoySub.Text = $"{ventasHoy:N0} venta(s) hoy";
+
+                lblKpiRangoValor.Text = totalRango.ToString("C2", cultura);
+                lblKpiRangoSub.Text = $"{cantidad:N0} venta(s) en el rango";
+
+                lblKpiTicketValor.Text = ticketPromedio.ToString("C2", cultura);
+                lblKpiTicketSub.Text = cantidad > 0 ? "Promedio por venta" : "Sin ventas en rango";
+
+                lblKpiEfectivoValor.Text = efectivoNeto.ToString("C2", cultura);
+                lblKpiEfectivoSub.Text = $"Recibido: {recibidoRango.ToString("C2", cultura)}  •  Vuelto: {vueltoRango.ToString("C2", cultura)}";
+
+                lblResumenRapido.Text = $"{cantidad:N0} venta(s) en el rango  •  Doble clic en una fila para ver detalle";
             }
             catch (Exception ex)
             {
@@ -510,129 +601,7 @@ namespace CajaRegistradora.Controles
             }
         }
 
-        private void BtnVerTotal_Click(object? sender, EventArgs e)
-        {
-            int cantidad = 0;
-            decimal totalVendido = 0m;
 
-            if (dgvVentas.DataSource is DataTable tabla)
-            {
-                cantidad = tabla.Rows.Count;
-                foreach (DataRow fila in tabla.Rows)
-                    totalVendido += Convert.ToDecimal(fila["Total"]);
-            }
-
-            var cultura = new CultureInfo("es-MX");
-
-            using var frmTotal = new Form
-            {
-                Text = "Total de Ventas",
-                ClientSize = new Size(390, 224),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                BackColor = EstiloUI.Blanco
-            };
-
-            var panelTop = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 66,
-                BackColor = EstiloUI.FondoOscuro,
-                Padding = new Padding(20, 12, 20, 12)
-            };
-            frmTotal.Controls.Add(panelTop);
-
-            var lblCabecera = new Label
-            {
-                Text = "RESUMEN DE VENTAS",
-                Location = new Point(20, 12),
-                AutoSize = true,
-                Font = new Font(EstiloUI.FuenteBase, 11.5f, FontStyle.Bold),
-                ForeColor = EstiloUI.Blanco
-            };
-            panelTop.Controls.Add(lblCabecera);
-
-            var lblRango = new Label
-            {
-                Text = $"Período: {dtpDesde.Value:dd/MM/yyyy}  al  {dtpHasta.Value:dd/MM/yyyy}",
-                Location = new Point(20, 38),
-                AutoSize = true,
-                Font = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Regular),
-                ForeColor = Color.FromArgb(0xCB, 0xD5, 0xE1)
-            };
-            panelTop.Controls.Add(lblRango);
-
-            var lblTotalEtiq = new Label
-            {
-                Text = "Total de Ventas:",
-                Location = new Point(24, 84),
-                Size = new Size(170, 30),
-                Font = new Font(EstiloUI.FuenteBase, 12f, FontStyle.Bold),
-                ForeColor = EstiloUI.FondoOscuro,
-                TextAlign = ContentAlignment.MiddleLeft
-            };
-            var lblTotalVal = new Label
-            {
-                Text = totalVendido.ToString("C2", cultura),
-                Location = new Point(196, 84),
-                Size = new Size(170, 30),
-                Font = new Font(EstiloUI.FuenteBase, 15f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(0x16, 0xA3, 0x4A),
-                TextAlign = ContentAlignment.MiddleRight
-            };
-            frmTotal.Controls.Add(lblTotalEtiq);
-            frmTotal.Controls.Add(lblTotalVal);
-
-            var linea = new Panel
-            {
-                Location = new Point(24, 122),
-                Size = new Size(342, 1),
-                BackColor = Color.FromArgb(0xE2, 0xE8, 0xF0)
-            };
-            frmTotal.Controls.Add(linea);
-
-            var lblCantEtiq = new Label
-            {
-                Text = "Cantidad de ventas:",
-                Location = new Point(24, 134),
-                Size = new Size(180, 26),
-                Font = new Font(EstiloUI.FuenteBase, 10.5f, FontStyle.Regular),
-                ForeColor = Color.FromArgb(0x47, 0x55, 0x69),
-                TextAlign = ContentAlignment.MiddleLeft
-            };
-            var lblCantVal = new Label
-            {
-                Text = cantidad.ToString("N0"),
-                Location = new Point(206, 134),
-                Size = new Size(160, 26),
-                Font = new Font(EstiloUI.FuenteBase, 11.5f, FontStyle.Bold),
-                ForeColor = EstiloUI.TextoOscuro,
-                TextAlign = ContentAlignment.MiddleRight
-            };
-            frmTotal.Controls.Add(lblCantEtiq);
-            frmTotal.Controls.Add(lblCantVal);
-
-            var btnCerrar = new Button
-            {
-                Text = "Cerrar",
-                DialogResult = DialogResult.OK,
-                Location = new Point(266, 176),
-                Size = new Size(100, 32),
-                Cursor = Cursors.Hand,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = EstiloUI.FondoOscuro,
-                ForeColor = EstiloUI.Blanco,
-                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
-            };
-            btnCerrar.FlatAppearance.BorderSize = 0;
-            frmTotal.Controls.Add(btnCerrar);
-
-            frmTotal.AcceptButton = btnCerrar;
-            frmTotal.CancelButton = btnCerrar;
-            frmTotal.ShowDialog(this);
-        }
 
         private void BtnLimpiarHistorial_Click(object? sender, EventArgs e)
         {
@@ -925,17 +894,29 @@ namespace CajaRegistradora.Controles
                 Dock = DockStyle.Fill,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
+                AllowUserToResizeRows = false,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                BackgroundColor = EstiloUI.Blanco,
-                BorderStyle = BorderStyle.None,
                 ReadOnly = true,
-                RowHeadersVisible = false,
                 DataSource = tabla
             };
+            EstiloUI.EstilizarTablaModerna(dgv);
+            if (dgv.Columns.Contains("Cantidad"))
+            {
+                dgv.Columns["Cantidad"]!.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                dgv.Columns["Cantidad"]!.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            }
             if (dgv.Columns.Contains("P. Unitario"))
+            {
                 dgv.Columns["P. Unitario"]!.DefaultCellStyle.Format = "C2";
+                dgv.Columns["P. Unitario"]!.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                dgv.Columns["P. Unitario"]!.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            }
             if (dgv.Columns.Contains("Subtotal"))
+            {
                 dgv.Columns["Subtotal"]!.DefaultCellStyle.Format = "C2";
+                dgv.Columns["Subtotal"]!.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                dgv.Columns["Subtotal"]!.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            }
 
             var panelPieDetalle = new Panel
             {

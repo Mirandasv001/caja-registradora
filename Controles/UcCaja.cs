@@ -31,6 +31,7 @@ namespace CajaRegistradora.Controles
 
         // Controles panel Carrito
         private DataGridView dgvCarrito = null!;
+        private Label lblCarritoVacio = null!;
         private Panel cajaTotales = null!;
         private Label lblTotalesHeader = null!;
         private Panel lineHeader = null!;
@@ -75,6 +76,8 @@ namespace CajaRegistradora.Controles
             dgvProductos.CellDoubleClick += DgvProductos_CellDoubleClick;
             dgvProductos.CellFormatting += DgvProductos_CellFormatting;
             dgvCarrito.CellEndEdit += DgvCarrito_CellEndEdit;
+            dgvCarrito.CellPainting += DgvCarrito_CellPainting;
+            dgvCarrito.KeyDown += DgvCarrito_KeyDown;
             dgvCarrito.DataError += (_, e) => { e.ThrowException = false; };
             btnCobrar.Click += BtnCobrar_Click;
             btnLimpiarCarrito.Click += (_, _) => LimpiarCarrito();
@@ -129,22 +132,9 @@ namespace CajaRegistradora.Controles
                 AllowUserToDeleteRows = false,
                 AllowUserToResizeRows = false,
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                BackgroundColor = EstiloUI.Blanco,
-                BorderStyle = BorderStyle.None,
-                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
-                EnableHeadersVisualStyles = false,
-                MultiSelect = false,
-                ReadOnly = true,
-                RowHeadersVisible = false,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                ColumnHeadersHeight = 34,
-                RowTemplate = { Height = 36 },
-                CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(0xE2, 0xE8, 0xF0),
-                AlternatingRowsDefaultCellStyle = { BackColor = Color.FromArgb(0xF8, 0xFA, 0xFC) },
-                DefaultCellStyle = { SelectionBackColor = Color.FromArgb(0xDB, 0xEA, 0xFE), SelectionForeColor = Color.FromArgb(0x0F, 0x17, 0x2A) },
-                ColumnHeadersDefaultCellStyle = { BackColor = Color.FromArgb(0x1E, 0x29, 0x3B), ForeColor = EstiloUI.Blanco, Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold), Alignment = DataGridViewContentAlignment.MiddleLeft }
+                ReadOnly = true
             };
+            EstiloUI.EstilizarTablaModerna(dgvProductos);
             panelProductos.Controls.Add(dgvProductos);
 
             lineProductosFooter = new Panel { BackColor = Color.FromArgb(0xE2, 0xE8, 0xF0) };
@@ -167,7 +157,7 @@ namespace CajaRegistradora.Controles
                 BackColor = EstiloUI.FondoOscuro,
                 ForeColor = EstiloUI.Blanco,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold),
                 UseVisualStyleBackColor = false
             };
             btnAgregarProducto.FlatAppearance.BorderSize = 0;
@@ -175,33 +165,17 @@ namespace CajaRegistradora.Controles
             btnAgregarProducto.Click += (_, _) => AbrirFormularioProducto();
             panelProductos.Controls.Add(btnAgregarProducto);
 
-            btnEditarProducto = new Button
-            {
-                Text = "Editar Producto",
-                Cursor = Cursors.Hand,
-                BackColor = EstiloUI.Acento,
-                ForeColor = EstiloUI.Blanco,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
-                UseVisualStyleBackColor = false
-            };
-            btnEditarProducto.FlatAppearance.BorderSize = 0;
-            btnEditarProducto.FlatAppearance.MouseOverBackColor = EstiloUI.AcentoHover;
+            btnEditarProducto = new Button { Text = "Editar" };
+            EstiloUI.EstilizarBotonContorno(btnEditarProducto);
             btnEditarProducto.Click += (_, _) => EditarProductoSeleccionado();
             panelProductos.Controls.Add(btnEditarProducto);
 
-            btnEliminarProducto = new Button
-            {
-                Text = "Eliminar Producto",
-                Cursor = Cursors.Hand,
-                BackColor = Color.FromArgb(0xC6, 0x28, 0x28),
-                ForeColor = EstiloUI.Blanco,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
-                UseVisualStyleBackColor = false
-            };
-            btnEliminarProducto.FlatAppearance.BorderSize = 0;
-            btnEliminarProducto.FlatAppearance.MouseOverBackColor = Color.FromArgb(0xB9, 0x1C, 0x1C);
+            btnEliminarProducto = new Button { Text = "Eliminar" };
+            EstiloUI.EstilizarBotonContorno(
+                btnEliminarProducto,
+                colorTexto: Color.FromArgb(0xC6, 0x28, 0x28),
+                colorBorde: Color.FromArgb(0xFC, 0xA5, 0xA5),
+                colorHover: Color.FromArgb(0xFE, 0xF2, 0xF2));
             btnEliminarProducto.Click += (_, _) => EliminarProductoSeleccionado();
             panelProductos.Controls.Add(btnEliminarProducto);
 
@@ -230,31 +204,34 @@ namespace CajaRegistradora.Controles
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
                 AllowUserToResizeRows = false,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                BackgroundColor = EstiloUI.Blanco,
-                BorderStyle = BorderStyle.None,
-                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
-                EnableHeadersVisualStyles = false,
-                MultiSelect = false,
-                RowHeadersVisible = false,
-                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-                ColumnHeadersHeight = 34,
-                RowTemplate = { Height = 36 },
-                CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                GridColor = Color.FromArgb(0xE2, 0xE8, 0xF0),
-                AlternatingRowsDefaultCellStyle = { BackColor = Color.FromArgb(0xF8, 0xFA, 0xFC) },
-                DefaultCellStyle = { SelectionBackColor = Color.FromArgb(0xDB, 0xEA, 0xFE), SelectionForeColor = Color.FromArgb(0x0F, 0x17, 0x2A) },
-                ColumnHeadersDefaultCellStyle = { BackColor = Color.FromArgb(0x1E, 0x29, 0x3B), ForeColor = EstiloUI.Blanco, Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold), Alignment = DataGridViewContentAlignment.MiddleLeft }
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
             };
-            var colCodigo = new DataGridViewTextBoxColumn { Name = "Codigo", HeaderText = "Código", FillWeight = 15, ReadOnly = true };
-            var colProducto = new DataGridViewTextBoxColumn { Name = "Producto", HeaderText = "Producto", FillWeight = 30, ReadOnly = true };
-            var colPrecio = new DataGridViewTextBoxColumn { Name = "PrecioUnitario", HeaderText = "P. Unitario", FillWeight = 20, ReadOnly = true, DefaultCellStyle = { Format = "C2" } };
-            var colCantidad = new DataGridViewTextBoxColumn { Name = "Cantidad", HeaderText = "Cant.", FillWeight = 10, DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleCenter } };
-            var colSubtotal = new DataGridViewTextBoxColumn { Name = "Subtotal", HeaderText = "Subtotal", FillWeight = 15, ReadOnly = true, DefaultCellStyle = { Format = "C2" } };
+            EstiloUI.EstilizarTablaModerna(dgvCarrito);
+            var colCodigo = new DataGridViewTextBoxColumn { Name = "Codigo", HeaderText = "Código", FillWeight = 12, ReadOnly = true };
+            var colProducto = new DataGridViewTextBoxColumn { Name = "Producto", HeaderText = "Producto", FillWeight = 26, ReadOnly = true };
+            var colPrecio = new DataGridViewTextBoxColumn { Name = "PrecioUnitario", HeaderText = "P. Unitario", FillWeight = 16, ReadOnly = true, DefaultCellStyle = { Format = "C2", Alignment = DataGridViewContentAlignment.MiddleRight } };
+            colPrecio.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            var colCantidad = new DataGridViewTextBoxColumn { Name = "Cantidad", HeaderText = "Cantidad", FillWeight = 22, DefaultCellStyle = { Alignment = DataGridViewContentAlignment.MiddleCenter, BackColor = Color.FromArgb(0xEF, 0xF6, 0xFF), ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A), SelectionBackColor = Color.FromArgb(0xDB, 0xEA, 0xFE), SelectionForeColor = Color.FromArgb(0x0F, 0x17, 0x2A), Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold), Padding = new Padding(26, 0, 0, 0) } };
+            colCantidad.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            var colSubtotal = new DataGridViewTextBoxColumn { Name = "Subtotal", HeaderText = "Subtotal", FillWeight = 14, ReadOnly = true, DefaultCellStyle = { Format = "C2", Alignment = DataGridViewContentAlignment.MiddleRight } };
+            colSubtotal.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
             var colQuitar = new DataGridViewButtonColumn { Name = "Quitar", HeaderText = "", FillWeight = 10, Text = "Quitar", UseColumnTextForButtonValue = true };
             dgvCarrito.Columns.AddRange(colCodigo, colProducto, colPrecio, colCantidad, colSubtotal, colQuitar);
             dgvCarrito.CellClick += DgvCarrito_CellClick;
             panelCarrito.Controls.Add(dgvCarrito);
+
+            lblCarritoVacio = new Label
+            {
+                Text = "El carrito está vacío\nHaz doble clic en un producto de la izquierda para agregarlo",
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Regular),
+                ForeColor = Color.FromArgb(0x94, 0xA3, 0xB8),
+                BackColor = EstiloUI.Blanco,
+                AutoSize = false,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Visible = true
+            };
+            panelCarrito.Controls.Add(lblCarritoVacio);
+            lblCarritoVacio.BringToFront();
 
             // ══════════════════════════════════════════════════════════════
             // Caja de Totales (dentro de panelCarrito)
@@ -477,10 +454,10 @@ namespace CajaRegistradora.Controles
             txtBuscar.Location = new Point(pad, 74);
             txtBuscar.Size = new Size(anchoInternoIzq, 28);
 
-            int btnAccionAlto = 44;
+            int btnAccionAlto = 36;
             int btnAccionGap = 10;
             int btnAccionTop = panelProductos.ClientSize.Height - pad - btnAccionAlto;
-            int lblInstTop = btnAccionTop - 26;
+            int lblInstTop = btnAccionTop - 24;
             int lineFooterTop = lblInstTop - 8;
 
             dgvProductos.Location = new Point(pad, 108);
@@ -492,17 +469,19 @@ namespace CajaRegistradora.Controles
             lblInstruccion.Location = new Point(pad, lblInstTop);
             lblInstruccion.Size = new Size(anchoInternoIzq, 20);
 
-            int anchoBtn = (anchoInternoIzq - (btnAccionGap * 2)) / 3;
-            int anchoBtnUltimo = anchoInternoIzq - (anchoBtn * 2) - (btnAccionGap * 2);
+            int wAgregar = 162;
+            int wEditar = 104;
+            int wEliminar = 104;
+            int rightEdge = pad + anchoInternoIzq;
 
-            btnAgregarProducto.Location = new Point(pad, btnAccionTop);
-            btnAgregarProducto.Size = new Size(anchoBtn, btnAccionAlto);
+            btnEliminarProducto.Size = new Size(wEliminar, btnAccionAlto);
+            btnEliminarProducto.Location = new Point(rightEdge - wEliminar, btnAccionTop);
 
-            btnEditarProducto.Location = new Point(btnAgregarProducto.Right + btnAccionGap, btnAccionTop);
-            btnEditarProducto.Size = new Size(anchoBtn, btnAccionAlto);
+            btnEditarProducto.Size = new Size(wEditar, btnAccionAlto);
+            btnEditarProducto.Location = new Point(btnEliminarProducto.Left - btnAccionGap - wEditar, btnAccionTop);
 
-            btnEliminarProducto.Location = new Point(btnEditarProducto.Right + btnAccionGap, btnAccionTop);
-            btnEliminarProducto.Size = new Size(anchoBtnUltimo, btnAccionAlto);
+            btnAgregarProducto.Size = new Size(wAgregar, btnAccionAlto);
+            btnAgregarProducto.Location = new Point(btnEditarProducto.Left - btnAccionGap - wAgregar, btnAccionTop);
 
             // --- Panel Carrito (derecha, resto del ancho) ---
             panelCarrito.Location = new Point(panelProductos.Right + gap, areaY);
@@ -527,6 +506,14 @@ namespace CajaRegistradora.Controles
 
             dgvCarrito.Location = new Point(pad, 48);
             dgvCarrito.Size = new Size(anchoInternoDer, altoDgvCarrito);
+
+            if (lblCarritoVacio != null)
+            {
+                int headerH = dgvCarrito.ColumnHeadersHeight + 2;
+                lblCarritoVacio.Location = new Point(dgvCarrito.Left + 8, dgvCarrito.Top + headerH);
+                lblCarritoVacio.Size = new Size(Math.Max(100, dgvCarrito.Width - 16), Math.Max(48, dgvCarrito.Height - headerH - 4));
+                lblCarritoVacio.BringToFront();
+            }
 
             // --- Caja de Totales (3 zonas: Superior / Media / Inferior) ---
             cajaTotales.Location = new Point(pad, dgvCarrito.Bottom + gapCarritoTotales);
@@ -672,11 +659,30 @@ namespace CajaRegistradora.Controles
                 if (dgvProductos.Columns.Contains("Id"))
                     dgvProductos.Columns["Id"]!.Visible = false;
                 if (dgvProductos.Columns.Contains("Codigo"))
+                {
                     dgvProductos.Columns["Codigo"]!.HeaderText = "Código";
+                    dgvProductos.Columns["Codigo"]!.FillWeight = 16;
+                }
+                if (dgvProductos.Columns.Contains("Nombre"))
+                {
+                    dgvProductos.Columns["Nombre"]!.FillWeight = 46;
+                }
                 if (dgvProductos.Columns.Contains("Precio"))
-                    dgvProductos.Columns["Precio"]!.DefaultCellStyle.Format = "C2";
+                {
+                    var colP = dgvProductos.Columns["Precio"]!;
+                    colP.FillWeight = 18;
+                    colP.DefaultCellStyle.Format = "C2";
+                    colP.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                    colP.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+                }
                 if (dgvProductos.Columns.Contains("Stock"))
-                    dgvProductos.Columns["Stock"]!.HeaderText = "Stock";
+                {
+                    var colS = dgvProductos.Columns["Stock"]!;
+                    colS.HeaderText = "Stock";
+                    colS.FillWeight = 20;
+                    colS.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                    colS.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                }
             }
             catch (Exception ex)
             {
@@ -693,33 +699,33 @@ namespace CajaRegistradora.Controles
             if (valorStock == null || valorStock == DBNull.Value) return;
 
             int stock = Convert.ToInt32(valorStock);
+            bool esColStock = dgvProductos.Columns[e.ColumnIndex].Name == "Stock";
             if (stock <= 0)
             {
-                // Productos agotados: atenuados en gris para distinguirlos y permitir editarlos/reponerlos
-                e.CellStyle!.BackColor = Color.FromArgb(0xF1, 0xF5, 0xF9);
-                e.CellStyle.ForeColor = Color.FromArgb(0x94, 0xA3, 0xB8);
-                e.CellStyle.SelectionBackColor = Color.FromArgb(0xE2, 0xE8, 0xF0);
-                e.CellStyle.SelectionForeColor = Color.FromArgb(0x47, 0x55, 0x69);
-
-                if (dgvProductos.Columns[e.ColumnIndex].Name == "Stock")
+                if (esColStock)
                 {
-                    e.Value = "0 (Sin stock)";
+                    e.CellStyle!.BackColor = Color.FromArgb(0xFE, 0xF2, 0xF2);
+                    e.CellStyle.ForeColor = Color.FromArgb(0xB9, 0x1C, 0x1C);
+                    e.CellStyle.SelectionBackColor = Color.FromArgb(0xFE, 0xE2, 0xE2);
+                    e.CellStyle.SelectionForeColor = Color.FromArgb(0x99, 0x1B, 0x1B);
+                    e.CellStyle.Font = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Bold);
+                    e.Value = "Agotado";
                     e.FormattingApplied = true;
+                }
+                else
+                {
+                    e.CellStyle!.ForeColor = Color.FromArgb(0x94, 0xA3, 0xB8);
                 }
             }
-            else if (stock <= 5)
+            else if (stock <= 5 && esColStock)
             {
-                // Stock bajo (1 a 5): resaltado en amarillo suave
-                e.CellStyle!.BackColor = Color.FromArgb(0xFE, 0xF9, 0xC3);
-                e.CellStyle.ForeColor = Color.FromArgb(0x92, 0x40, 0x0E);
-                e.CellStyle.SelectionBackColor = Color.FromArgb(0xFD, 0xE6, 0x8A);
-                e.CellStyle.SelectionForeColor = Color.FromArgb(0x78, 0x35, 0x0F);
-
-                if (dgvProductos.Columns[e.ColumnIndex].Name == "Stock")
-                {
-                    e.Value = $"{stock} (Stock bajo)";
-                    e.FormattingApplied = true;
-                }
+                e.CellStyle!.BackColor = Color.FromArgb(0xFF, 0xF7, 0xED);
+                e.CellStyle.ForeColor = Color.FromArgb(0xC2, 0x41, 0x0C);
+                e.CellStyle.SelectionBackColor = Color.FromArgb(0xFF, 0xED, 0xD5);
+                e.CellStyle.SelectionForeColor = Color.FromArgb(0x9A, 0x34, 0x12);
+                e.CellStyle.Font = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Bold);
+                e.Value = $"{stock}  •  Bajo";
+                e.FormattingApplied = true;
             }
         }
 
@@ -781,6 +787,66 @@ namespace CajaRegistradora.Controles
             RefrescarCarrito();
         }
 
+        private const int AnchoBotonesCantidad = 24;
+
+        private void DgvCarrito_CellPainting(object? sender, DataGridViewCellPaintingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            if (dgvCarrito.Columns[e.ColumnIndex].Name != "Cantidad") return;
+
+            e.PaintBackground(e.ClipBounds, true);
+
+            var rectCelda = e.CellBounds;
+            using (var penBorde = new Pen(Color.FromArgb(0x93, 0xC5, 0xFD), 1f))
+            {
+                e.Graphics!.DrawRectangle(penBorde, rectCelda.X + 1, rectCelda.Y + 1, rectCelda.Width - 3, rectCelda.Height - 3);
+            }
+
+            int btnX = rectCelda.X + 1;
+            int mitadH = (rectCelda.Height - 2) / 2;
+            var rectArriba = new Rectangle(btnX, rectCelda.Y + 1, AnchoBotonesCantidad, mitadH);
+            var rectAbajo = new Rectangle(btnX, rectCelda.Y + 1 + mitadH, AnchoBotonesCantidad, rectCelda.Height - 2 - mitadH);
+
+            var rectContenido = new Rectangle(btnX + AnchoBotonesCantidad, rectCelda.Y, rectCelda.Width - AnchoBotonesCantidad - 2, rectCelda.Height);
+            string texto = e.FormattedValue?.ToString() ?? "0";
+            Color colorTexto = (e.State & DataGridViewElementStates.Selected) != 0 ? e.CellStyle!.SelectionForeColor : e.CellStyle!.ForeColor;
+            TextRenderer.DrawText(e.Graphics!, texto, e.CellStyle!.Font, rectContenido, colorTexto, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+            using (var brushBtn = new SolidBrush(Color.FromArgb(0xDB, 0xEA, 0xFE)))
+            using (var penDiv = new Pen(Color.FromArgb(0x93, 0xC5, 0xFD), 1f))
+            {
+                e.Graphics!.FillRectangle(brushBtn, rectArriba);
+                e.Graphics.FillRectangle(brushBtn, rectAbajo);
+                e.Graphics.DrawLine(penDiv, rectArriba.Right, rectCelda.Y + 1, rectArriba.Right, rectCelda.Bottom - 2);
+                e.Graphics.DrawLine(penDiv, btnX, rectArriba.Bottom, rectArriba.Right, rectArriba.Bottom);
+            }
+
+            using var fontFlecha = new Font(EstiloUI.FuenteBase, 6.5f, FontStyle.Bold);
+            TextRenderer.DrawText(e.Graphics!, "▲", fontFlecha, rectArriba, Color.FromArgb(0x1E, 0x29, 0x3B), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            TextRenderer.DrawText(e.Graphics!, "▼", fontFlecha, rectAbajo, Color.FromArgb(0x1E, 0x29, 0x3B), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+            e.Handled = true;
+        }
+
+        private void DgvCarrito_KeyDown(object? sender, KeyEventArgs e)
+        {
+            if (dgvCarrito.CurrentCell == null) return;
+            if (dgvCarrito.Columns[dgvCarrito.CurrentCell.ColumnIndex].Name != "Cantidad") return;
+            int idx = dgvCarrito.CurrentCell.RowIndex;
+            if (idx < 0 || idx >= _carrito.Count) return;
+
+            if (e.KeyCode == Keys.Up)
+            {
+                CambiarCantidadCarrito(idx, _carrito[idx].Cantidad + 1);
+                e.Handled = true;
+            }
+            else if (e.KeyCode == Keys.Down)
+            {
+                CambiarCantidadCarrito(idx, Math.Max(0, _carrito[idx].Cantidad - 1));
+                e.Handled = true;
+            }
+        }
+
         private void DgvCarrito_CellClick(object? sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0 || e.RowIndex >= _carrito.Count) return;
@@ -796,6 +862,21 @@ namespace CajaRegistradora.Controles
                         RefrescarCarrito();
                     }
                 }));
+                return;
+            }
+
+            if (dgvCarrito.Columns[e.ColumnIndex].Name == "Cantidad")
+            {
+                var rectCelda = dgvCarrito.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, false);
+                var punto = dgvCarrito.PointToClient(Cursor.Position);
+                if (punto.X <= rectCelda.Left + AnchoBotonesCantidad + 1)
+                {
+                    dgvCarrito.EndEdit();
+                    int mitadY = rectCelda.Top + (rectCelda.Height / 2);
+                    int delta = punto.Y < mitadY ? 1 : -1;
+                    int nuevaCantidad = Math.Max(0, _carrito[e.RowIndex].Cantidad + delta);
+                    CambiarCantidadCarrito(e.RowIndex, nuevaCantidad);
+                }
             }
         }
 
@@ -808,28 +889,42 @@ namespace CajaRegistradora.Controles
             var filaGrid = dgvCarrito.Rows[e.RowIndex];
             string valor = filaGrid.Cells["Cantidad"].Value?.ToString()?.Trim() ?? "";
 
-            if (!int.TryParse(valor, out int nuevaCantidad) || nuevaCantidad < 1)
+            if (!int.TryParse(valor, out int nuevaCantidad) || nuevaCantidad < 0)
             {
                 filaGrid.Cells["Cantidad"].Value = linea.Cantidad;
                 BeginInvoke(new Action(() =>
-                    MessageBox.Show("La cantidad debe ser un número mayor a 0.", "Cantidad inválida",
+                    MessageBox.Show("La cantidad debe ser un número entero mayor o igual a 0.", "Cantidad inválida",
                         MessageBoxButtons.OK, MessageBoxIcon.Warning)));
                 return;
             }
 
-            int stockDisponible = ObtenerStockActualEnDB(linea.ProductoId);
-            if (nuevaCantidad > stockDisponible)
+            CambiarCantidadCarrito(e.RowIndex, nuevaCantidad);
+        }
+
+        private void CambiarCantidadCarrito(int rowIndex, int nuevaCantidad)
+        {
+            if (rowIndex < 0 || rowIndex >= _carrito.Count) return;
+            var linea = _carrito[rowIndex];
+            var filaGrid = dgvCarrito.Rows[rowIndex];
+
+            if (nuevaCantidad < 0) nuevaCantidad = 0;
+
+            if (nuevaCantidad > 0)
             {
-                filaGrid.Cells["Cantidad"].Value = linea.Cantidad;
-                BeginInvoke(new Action(() =>
-                    MessageBox.Show(
-                        $"No puedes vender {nuevaCantidad} unidad(es) de \"{linea.Producto}\".\nStock disponible: {stockDisponible} unidad(es).",
-                        "Stock insuficiente", MessageBoxButtons.OK, MessageBoxIcon.Warning)));
-                return;
+                int stockDisponible = ObtenerStockActualEnDB(linea.ProductoId);
+                if (nuevaCantidad > stockDisponible)
+                {
+                    filaGrid.Cells["Cantidad"].Value = linea.Cantidad;
+                    BeginInvoke(new Action(() =>
+                        MessageBox.Show(
+                            $"No puedes vender {nuevaCantidad} unidad(es) de \"{linea.Producto}\".\nStock disponible: {stockDisponible} unidad(es).",
+                            "Stock insuficiente", MessageBoxButtons.OK, MessageBoxIcon.Warning)));
+                    return;
+                }
             }
 
             decimal nuevoSubtotal = linea.PrecioUnitario * nuevaCantidad;
-            _carrito[e.RowIndex] = linea with { Cantidad = nuevaCantidad, Subtotal = nuevoSubtotal };
+            _carrito[rowIndex] = linea with { Cantidad = nuevaCantidad, Subtotal = nuevoSubtotal };
             filaGrid.Cells["Cantidad"].Value = nuevaCantidad;
             filaGrid.Cells["Subtotal"].Value = nuevoSubtotal;
             ActualizarTotalesCarrito();
@@ -842,6 +937,8 @@ namespace CajaRegistradora.Controles
             {
                 dgvCarrito.Rows.Add(l.Codigo, l.Producto, l.PrecioUnitario, l.Cantidad, l.Subtotal, "Quitar");
             }
+            if (lblCarritoVacio != null)
+                lblCarritoVacio.Visible = _carrito.Count == 0;
             ActualizarTotalesCarrito();
         }
 
@@ -915,6 +1012,8 @@ namespace CajaRegistradora.Controles
         {
             _carrito.Clear();
             dgvCarrito.Rows.Clear();
+            if (lblCarritoVacio != null)
+                lblCarritoVacio.Visible = true;
             lblTotalMonto.Text = "$0.00";
             lblVueltoMonto.Text = "$0.00";
             lblFalta.Visible = false;
@@ -1206,8 +1305,12 @@ namespace CajaRegistradora.Controles
 
                 try
                 {
+                    var lineasAVender = _carrito.FindAll(l => l.Cantidad > 0);
+                    if (lineasAVender.Count == 0)
+                        throw new InvalidOperationException("No hay productos con cantidad mayor a 0 en el carrito.");
+
                     // Verificar stock real antes de registrar la venta
-                    foreach (var linea in _carrito)
+                    foreach (var linea in lineasAVender)
                     {
                         using var cmdCheck = conexion.CreateCommand();
                         cmdCheck.Transaction = transaccion;
@@ -1234,7 +1337,7 @@ namespace CajaRegistradora.Controles
                     cmdVenta.Parameters.AddWithValue("$vuelto", vuelto);
                     long ventaId = (long)cmdVenta.ExecuteScalar()!;
 
-                    foreach (var linea in _carrito)
+                    foreach (var linea in lineasAVender)
                     {
                         using var cmdDetalle = conexion.CreateCommand();
                         cmdDetalle.Transaction = transaccion;

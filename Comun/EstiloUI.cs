@@ -71,6 +71,67 @@ namespace CajaRegistradora
             boton.MouseLeave += (_, _) => boton.BackColor = Color.FromArgb(0xE2, 0xEA, 0xFC);
         }
 
+        /// <summary>Aplica estilo moderno, sobrio y uniforme a cualquier DataGridView.</summary>
+        public static void EstilizarTablaModerna(DataGridView dgv)
+        {
+            if (dgv == null) return;
+
+            Color headerBg = Color.FromArgb(0x1E, 0x29, 0x3B);
+            Color rowAlt = Color.FromArgb(0xF8, 0xFA, 0xFC);
+            Color rowSel = Color.FromArgb(0xE2, 0xEA, 0xFC);
+            Color gridLine = Color.FromArgb(0xE2, 0xE8, 0xF0);
+
+            dgv.EnableHeadersVisualStyles = false;
+            dgv.BorderStyle = BorderStyle.None;
+            dgv.BackgroundColor = Blanco;
+            dgv.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            dgv.GridColor = gridLine;
+            dgv.RowHeadersVisible = false;
+            dgv.RowTemplate.Height = 38;
+            dgv.ColumnHeadersHeight = 40;
+            dgv.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            dgv.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+
+            dgv.ColumnHeadersDefaultCellStyle.BackColor = headerBg;
+            dgv.ColumnHeadersDefaultCellStyle.ForeColor = Blanco;
+            dgv.ColumnHeadersDefaultCellStyle.SelectionBackColor = headerBg;
+            dgv.ColumnHeadersDefaultCellStyle.SelectionForeColor = Blanco;
+            dgv.ColumnHeadersDefaultCellStyle.Font = new Font(FuenteBase, 9.5f, FontStyle.Bold);
+            dgv.ColumnHeadersDefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
+
+            dgv.DefaultCellStyle.BackColor = Blanco;
+            dgv.DefaultCellStyle.ForeColor = TextoOscuro;
+            dgv.DefaultCellStyle.SelectionBackColor = rowSel;
+            dgv.DefaultCellStyle.SelectionForeColor = Color.FromArgb(0x0F, 0x17, 0x2A);
+            dgv.DefaultCellStyle.Font = new Font(FuenteBase, 9.5f, FontStyle.Regular);
+            dgv.DefaultCellStyle.Padding = new Padding(8, 0, 8, 0);
+
+            dgv.AlternatingRowsDefaultCellStyle.BackColor = rowAlt;
+            dgv.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgv.MultiSelect = false;
+        }
+
+        /// <summary>Botón compacto de acción secundaria o contorno (no banner).</summary>
+        public static void EstilizarBotonContorno(Button boton, Color? colorTexto = null, Color? colorBorde = null, Color? colorHover = null)
+        {
+            if (boton == null) return;
+            Color fg = colorTexto ?? FondoOscuro;
+            Color border = colorBorde ?? Color.FromArgb(0xCB, 0xD5, 0xE1);
+            Color hoverBg = colorHover ?? Color.FromArgb(0xF1, 0xF5, 0xF9);
+
+            boton.FlatStyle = FlatStyle.Flat;
+            boton.FlatAppearance.BorderSize = 1;
+            boton.FlatAppearance.BorderColor = border;
+            boton.FlatAppearance.MouseOverBackColor = hoverBg;
+            boton.FlatAppearance.MouseDownBackColor = Color.FromArgb(0xE2, 0xE8, 0xF0);
+            boton.BackColor = Blanco;
+            boton.ForeColor = fg;
+            boton.Font = new Font(FuenteBase, 9.5f, FontStyle.Bold);
+            boton.Cursor = Cursors.Hand;
+            boton.Height = 36;
+            boton.UseVisualStyleBackColor = false;
+        }
+
         public static Label CrearEtiqueta(string texto)
         {
             return new Label
