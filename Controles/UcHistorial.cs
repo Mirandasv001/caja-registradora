@@ -483,6 +483,19 @@ namespace CajaRegistradora.Controles
                 decimal ticketPromedio = cantidad > 0 ? totalRango / cantidad : 0m;
                 decimal efectivoNeto = Math.Max(0m, recibidoRango - vueltoRango);
 
+                // Gastos operativos en el mismo rango de fechas
+                decimal gastosRango = 0m;
+                using (var cmdGastos = conexion.CreateCommand())
+                {
+                    cmdGastos.CommandText = "SELECT IFNULL(SUM(Monto), 0) FROM Gastos WHERE Fecha >= $desde AND Fecha <= $hasta;";
+                    cmdGastos.Parameters.AddWithValue("$desde", desde);
+                    cmdGastos.Parameters.AddWithValue("$hasta", hasta);
+                    object? resGastos = cmdGastos.ExecuteScalar();
+                    if (resGastos != null && resGastos != DBNull.Value)
+                        gastosRango = Convert.ToDecimal(resGastos);
+                }
+                decimal efectivoEnCaja = efectivoNeto - gastosRango;
+
                 // Vendido hoy (independiente del rango filtrado)
                 decimal vendidoHoy = 0m;
                 int ventasHoy = 0;
@@ -511,8 +524,9 @@ namespace CajaRegistradora.Controles
                 lblKpiTicketValor.Text = ticketPromedio.ToString("C2", cultura);
                 lblKpiTicketSub.Text = cantidad > 0 ? "Promedio por venta" : "Sin ventas en rango";
 
-                lblKpiEfectivoValor.Text = efectivoNeto.ToString("C2", cultura);
-                lblKpiEfectivoSub.Text = $"Recibido: {recibidoRango.ToString("C2", cultura)}  •  Vuelto: {vueltoRango.ToString("C2", cultura)}";
+                lblKpiEfectivoValor.Text = efectivoEnCaja.ToString("C2", cultura);
+                lblKpiEfectivoValor.ForeColor = efectivoEnCaja >= 0m ? Color.FromArgb(0x0F, 0x76, 0x6E) : Color.FromArgb(0xDC, 0x26, 0x26);
+                lblKpiEfectivoSub.Text = $"Ventas: {efectivoNeto.ToString("C2", cultura)}  •  Gastos: -{gastosRango.ToString("C2", cultura)}";
 
                 lblResumenRapido.Text = $"{cantidad:N0} venta(s) en el rango  •  Doble clic en una fila para ver detalle";
             }
