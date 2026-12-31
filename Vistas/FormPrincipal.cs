@@ -18,6 +18,8 @@ namespace CajaRegistradora.Vistas
         private Button btnCaja = null!;
         private Button btnProductos = null!;
         private Button btnHistorial = null!;
+        private Button btnGastos = null!;
+        private Button btnFiados = null!;
         private Button btnSeguridad = null!;
         private Button btnCerrar = null!;
         private Label lblUsuario = null!;
@@ -28,6 +30,8 @@ namespace CajaRegistradora.Vistas
         private UcCaja? _vistaCaja;
         private UcProductos? _vistaProductos;
         private UcHistorial? _vistaHistorial;
+        private UcGastos? _vistaGastos;
+        private UcFiados? _vistaFiados;
         private UcSeguridad? _vistaSeguridad;
         private Button? _botonActivo;
 
@@ -101,11 +105,15 @@ namespace CajaRegistradora.Vistas
             btnProductos = CrearBotonMenu("Productos");
             btnProductos.Visible = false;
             btnHistorial = CrearBotonMenu("Historial Ventas");
+            btnGastos = CrearBotonMenu("Gastos Operativos");
+            btnFiados = CrearBotonMenu("Fiadores");
             btnSeguridad = CrearBotonMenu("Cambiar Contraseña");
 
             btnCaja.Click += (_, _) => MostrarVistaCaja();
             btnProductos.Click += (_, _) => MostrarVistaProductos();
             btnHistorial.Click += (_, _) => MostrarVistaHistorial();
+            btnGastos.Click += (_, _) => MostrarVistaGastos();
+            btnFiados.Click += (_, _) => MostrarVistaFiados();
             btnSeguridad.Click += (_, _) => MostrarVistaSeguridad();
 
             // Agregar al formulario
@@ -143,6 +151,8 @@ namespace CajaRegistradora.Vistas
             panelMenu.Controls.Add(btnCaja);
             panelMenu.Controls.Add(btnProductos);
             panelMenu.Controls.Add(btnHistorial);
+            panelMenu.Controls.Add(btnGastos);
+            panelMenu.Controls.Add(btnFiados);
             panelMenu.Controls.Add(btnSeguridad);
             panelMenu.Controls.Add(btnCerrar);
         }
@@ -204,8 +214,18 @@ namespace CajaRegistradora.Vistas
             btnHistorial.Width = panelMenu.Width;
             btnHistorial.Height = 48;
 
+            btnGastos.Left = 0;
+            btnGastos.Top = btnHistorial.Bottom + 8;
+            btnGastos.Width = panelMenu.Width;
+            btnGastos.Height = 48;
+
+            btnFiados.Left = 0;
+            btnFiados.Top = btnGastos.Bottom + 8;
+            btnFiados.Width = panelMenu.Width;
+            btnFiados.Height = 48;
+
             btnSeguridad.Left = 0;
-            btnSeguridad.Top = btnHistorial.Bottom + 8;
+            btnSeguridad.Top = btnFiados.Bottom + 8;
             btnSeguridad.Width = panelMenu.Width;
             btnSeguridad.Height = 48;
 
@@ -258,13 +278,15 @@ namespace CajaRegistradora.Vistas
             _vistaCaja?.Hide();
             _vistaProductos?.Hide();
             _vistaHistorial?.Hide();
+            _vistaGastos?.Hide();
+            _vistaFiados?.Hide();
             _vistaSeguridad?.Hide();
         }
 
         private void ResaltarBoton(Button activo)
         {
             _botonActivo = activo;
-            foreach (var b in new[] { btnCaja, btnProductos, btnHistorial, btnSeguridad })
+            foreach (var b in new[] { btnCaja, btnProductos, btnHistorial, btnGastos, btnFiados, btnSeguridad })
             {
                 bool esActivo = ReferenceEquals(b, activo);
                 b.BackColor = esActivo ? EstiloUI.HoverOscuro : EstiloUI.FondoOscuro;
@@ -314,6 +336,34 @@ namespace CajaRegistradora.Vistas
             ResaltarBoton(btnHistorial);
         }
 
+        private void MostrarVistaGastos()
+        {
+            if (_vistaGastos == null)
+            {
+                _vistaGastos = new UcGastos { Dock = DockStyle.Fill };
+                panelContenedor.Controls.Add(_vistaGastos);
+            }
+            OcultarVistas();
+            _vistaGastos.BringToFront();
+            _vistaGastos.Show();
+            _vistaGastos.Actualizar();
+            ResaltarBoton(btnGastos);
+        }
+
+        private void MostrarVistaFiados()
+        {
+            if (_vistaFiados == null)
+            {
+                _vistaFiados = new UcFiados { Dock = DockStyle.Fill };
+                panelContenedor.Controls.Add(_vistaFiados);
+            }
+            OcultarVistas();
+            _vistaFiados.BringToFront();
+            _vistaFiados.Show();
+            _vistaFiados.Actualizar();
+            ResaltarBoton(btnFiados);
+        }
+
         private void MostrarVistaSeguridad()
         {
             if (_vistaSeguridad == null)
@@ -360,6 +410,12 @@ namespace CajaRegistradora.Vistas
         public void NotificarVentaRegistrada()
         {
             _vistaHistorial?.Actualizar();
+            _vistaGastos?.Actualizar();
+        }
+
+        public void NotificarFiadoRegistrado()
+        {
+            _vistaFiados?.Actualizar();
         }
     }
 }

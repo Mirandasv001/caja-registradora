@@ -80,9 +80,42 @@ namespace CajaRegistradora
                     FechaActualizacion TEXT NOT NULL
                 );";
 
+            const string sqlGastos = @"
+                CREATE TABLE IF NOT EXISTS Gastos (
+                    Id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Fecha     TEXT NOT NULL,
+                    Categoria TEXT NOT NULL,
+                    Concepto  TEXT NOT NULL,
+                    Monto     REAL NOT NULL CHECK(Monto > 0)
+                );";
+
+            const string sqlFiados = @"
+                CREATE TABLE IF NOT EXISTS Fiados (
+                    Id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Cliente   TEXT NOT NULL,
+                    Fecha     TEXT NOT NULL,
+                    Total     REAL NOT NULL CHECK(Total > 0),
+                    Detalle   TEXT NOT NULL DEFAULT '',
+                    Pagado    INTEGER NOT NULL DEFAULT 0,
+                    FechaPago TEXT NULL,
+                    VentaId   INTEGER NULL
+                );";
+
+            const string sqlDetalleFiados = @"
+                CREATE TABLE IF NOT EXISTS DetalleFiados (
+                    Id             INTEGER PRIMARY KEY AUTOINCREMENT,
+                    FiadoId        INTEGER NOT NULL,
+                    ProductoId     INTEGER NOT NULL,
+                    Cantidad       INTEGER NOT NULL,
+                    PrecioUnitario REAL NOT NULL,
+                    Subtotal       REAL NOT NULL,
+                    FOREIGN KEY (FiadoId)    REFERENCES Fiados(Id),
+                    FOREIGN KEY (ProductoId) REFERENCES Productos(Id)
+                );";
+
             using (var cmd = conexion.CreateCommand())
             {
-                cmd.CommandText = sqlProductos + sqlVentas + sqlDetalleVentas + sqlUsuarios;
+                cmd.CommandText = sqlProductos + sqlVentas + sqlDetalleVentas + sqlUsuarios + sqlGastos + sqlFiados + sqlDetalleFiados;
                 cmd.ExecuteNonQuery();
             }
 
@@ -100,12 +133,21 @@ namespace CajaRegistradora
             indiceVentaFecha.CommandText = "CREATE INDEX IF NOT EXISTS IX_Ventas_Fecha ON Ventas(Fecha);";
             indiceVentaFecha.ExecuteNonQuery();
 
-            // Liberar códigos de productos eliminados (Activo = 0) sin romper el historial de ventas
+            using var indiceGastoFecha = conexion.CreateCommand();
+            indiceGastoFecha.CommandText = "CREATE INDEX IF NOT EXISTS IX_Gastos_Fecha ON Gastos(Fecha);";
+            indiceGastoFecha.ExecuteNonQuery();
+
+            using var indiceFiadoPagado = conexion.CreateCommand();
+            indiceFiadoPagado.CommandText = "CREATE INDEX IF NOT EXISTS IX_Fiados_Pagado ON Fiados(Pagado);";
+            indiceFiadoPagado.ExecuteNonQuery();
+
+            // Liberar códigos de productos eliminados (Activo = 0) sin romper el historial de ventas ni fiados
             using var cmdPurga = conexion.CreateCommand();
             cmdPurga.CommandText = @"
                 DELETE FROM Productos
                 WHERE Activo = 0
-                  AND Id NOT IN (SELECT DISTINCT ProductoId FROM DetalleVentas);
+                  AND Id NOT IN (SELECT DISTINCT ProductoId FROM DetalleVentas)
+                  AND Id NOT IN (SELECT DISTINCT ProductoId FROM DetalleFiados);
                 UPDATE Productos
                 SET Codigo = Codigo || '__del_' || Id
                 WHERE Activo = 0

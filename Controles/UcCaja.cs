@@ -47,6 +47,7 @@ namespace CajaRegistradora.Controles
 
         // Botones
         private Button btnCobrar = null!;
+        private Button btnFiarVenta = null!;
         private Button btnLimpiarCarrito = null!;
         private Button btnAgregarProducto = null!;
         private Button btnEditarProducto = null!;
@@ -80,6 +81,7 @@ namespace CajaRegistradora.Controles
             dgvCarrito.KeyDown += DgvCarrito_KeyDown;
             dgvCarrito.DataError += (_, e) => { e.ThrowException = false; };
             btnCobrar.Click += BtnCobrar_Click;
+            btnFiarVenta.Click += BtnFiarVenta_Click;
             btnLimpiarCarrito.Click += (_, _) => LimpiarCarrito();
             txtPagaCon.TextChanged += (_, _) => CalcularVuelto();
 
@@ -381,6 +383,21 @@ namespace CajaRegistradora.Controles
             btnCobrar.FlatAppearance.BorderSize = 0;
             cajaTotales.Controls.Add(btnCobrar);
 
+            btnFiarVenta = new Button
+            {
+                Text = "Fiar Venta",
+                Cursor = Cursors.Hand,
+                BackColor = Color.FromArgb(0x1E, 0x40, 0xAF),
+                ForeColor = EstiloUI.Blanco,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
+                Enabled = false,
+                UseVisualStyleBackColor = false
+            };
+            btnFiarVenta.FlatAppearance.BorderSize = 0;
+            btnFiarVenta.FlatAppearance.MouseOverBackColor = Color.FromArgb(0x1D, 0x4E, 0xD8);
+            cajaTotales.Controls.Add(btnFiarVenta);
+
             btnLimpiarCarrito = new Button
             {
                 Text = "Limpiar Carrito",
@@ -557,8 +574,12 @@ namespace CajaRegistradora.Controles
             btnCobrar.Location = new Point(padX, btnCobrarTop);
             btnCobrar.Size = new Size(w, altoBtnCobrar);
 
-            btnLimpiarCarrito.Location = new Point(padX, btnLimpiarTop);
-            btnLimpiarCarrito.Size = new Size(w, altoBtnLimpiar);
+            int wMitad = (w - gapBotones) / 2;
+            btnFiarVenta.Location = new Point(padX, btnLimpiarTop);
+            btnFiarVenta.Size = new Size(wMitad, altoBtnLimpiar);
+
+            btnLimpiarCarrito.Location = new Point(padX + wMitad + gapBotones, btnLimpiarTop);
+            btnLimpiarCarrito.Size = new Size(w - wMitad - gapBotones, altoBtnLimpiar);
 
             // ── ZONA MEDIA: Paga con + Botones rápidos + Envase/Agregado + Vuelto ──
             int espacioMedio = Math.Max(180, btnCobrarTop - limiteSuperiorMedio);
@@ -945,6 +966,8 @@ namespace CajaRegistradora.Controles
         private void ActualizarTotalesCarrito()
         {
             lblTotalMonto.Text = ObtenerTotalFinal().ToString("C2", new CultureInfo("es-MX"));
+            if (btnFiarVenta != null)
+                btnFiarVenta.Enabled = _carrito.Exists(l => l.Cantidad > 0);
             CalcularVuelto();
         }
 
@@ -1020,6 +1043,7 @@ namespace CajaRegistradora.Controles
             txtPagaCon.Clear();
             txtAgregado.Text = "0.00";
             btnCobrar.Enabled = false;
+            if (btnFiarVenta != null) btnFiarVenta.Enabled = false;
         }
 
         private DataGridViewRow? ObtenerFilaProductoSeleccionada()
@@ -1285,14 +1309,205 @@ namespace CajaRegistradora.Controles
             ActualizarTotalesCarrito();
         }
 
+        private void BtnFiarVenta_Click(object? sender, EventArgs e)
+        {
+            var lineasAVender = _carrito.FindAll(l => l.Cantidad > 0);
+            if (lineasAVender.Count == 0)
+            {
+                MessageBox.Show("Agrega al menos un producto al carrito para fiar la venta.", "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            decimal total = ObtenerTotalFinal();
+            decimal agregado = 0m;
+            if (!string.IsNullOrWhiteSpace(txtAgregado.Text) && IntentarParsearMonto(txtAgregado.Text, out decimal parsedAgr) && parsedAgr > 0m)
+                agregado = parsedAgr;
+
+            string? nombreCliente = SolicitarNombreFiador(total);
+            if (string.IsNullOrWhiteSpace(nombreCliente)) return;
+
+            var partesDetalle = new List<string>();
+            foreach (var l in lineasAVender)
+                partesDetalle.Add($"{l.Cantidad}x {l.Producto}");
+            if (agregado > 0m)
+                partesDetalle.Add($"Envase/Agr. {agregado.ToString("C2", new CultureInfo("es-MX"))}");
+            string detalleTexto = string.Join(", ", partesDetalle);
+
+            try
+            {
+                using var conexion = ConexionDB.ObtenerConexion();
+                using var transaccion = conexion.BeginTransaction();
+
+                try
+                {
+                    foreach (var linea in lineasAVender)
+                    {
+                        using var cmdCheck = conexion.CreateCommand();
+                        cmdCheck.Transaction = transaccion;
+                        cmdCheck.CommandText = "SELECT Stock FROM Productos WHERE Id = $id AND Activo = 1;";
+                        cmdCheck.Parameters.AddWithValue("$id", linea.ProductoId);
+                        object? res = cmdCheck.ExecuteScalar();
+                        int stockActual = (res == null || res == DBNull.Value) ? 0 : Math.Max(0, Convert.ToInt32(res));
+                        if (linea.Cantidad > stockActual)
+                        {
+                            throw new InvalidOperationException(
+                                $"Stock insuficiente para \"{linea.Producto}\". Solicitado: {linea.Cantidad}, disponible: {stockActual}.");
+                        }
+                    }
+
+                    long fiadoId;
+                    using (var cmdFiado = conexion.CreateCommand())
+                    {
+                        cmdFiado.Transaction = transaccion;
+                        cmdFiado.CommandText = @"
+                            INSERT INTO Fiados (Cliente, Fecha, Total, Detalle, Pagado)
+                            VALUES ($cliente, $fecha, $total, $detalle, 0);
+                            SELECT last_insert_rowid();";
+                        cmdFiado.Parameters.AddWithValue("$cliente", nombreCliente.Trim());
+                        cmdFiado.Parameters.AddWithValue("$fecha", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                        cmdFiado.Parameters.AddWithValue("$total", total);
+                        cmdFiado.Parameters.AddWithValue("$detalle", detalleTexto);
+                        fiadoId = (long)cmdFiado.ExecuteScalar()!;
+                    }
+
+                    foreach (var linea in lineasAVender)
+                    {
+                        using var cmdDet = conexion.CreateCommand();
+                        cmdDet.Transaction = transaccion;
+                        cmdDet.CommandText = @"
+                            INSERT INTO DetalleFiados (FiadoId, ProductoId, Cantidad, PrecioUnitario, Subtotal)
+                            VALUES ($fiadoId, $productoId, $cantidad, $precio, $subtotal);";
+                        cmdDet.Parameters.AddWithValue("$fiadoId", fiadoId);
+                        cmdDet.Parameters.AddWithValue("$productoId", linea.ProductoId);
+                        cmdDet.Parameters.AddWithValue("$cantidad", linea.Cantidad);
+                        cmdDet.Parameters.AddWithValue("$precio", linea.PrecioUnitario);
+                        cmdDet.Parameters.AddWithValue("$subtotal", linea.Subtotal);
+                        cmdDet.ExecuteNonQuery();
+
+                        using var cmdStock = conexion.CreateCommand();
+                        cmdStock.Transaction = transaccion;
+                        cmdStock.CommandText = "UPDATE Productos SET Stock = Stock - $cantidad WHERE Id = $id AND Stock >= $cantidad;";
+                        cmdStock.Parameters.AddWithValue("$cantidad", linea.Cantidad);
+                        cmdStock.Parameters.AddWithValue("$id", linea.ProductoId);
+                        if (cmdStock.ExecuteNonQuery() == 0)
+                            throw new InvalidOperationException($"Stock insuficiente para \"{linea.Producto}\".");
+                    }
+
+                    transaccion.Commit();
+                }
+                catch
+                {
+                    transaccion.Rollback();
+                    throw;
+                }
+
+                MessageBox.Show(
+                    $"Venta fiada registrada a nombre de {nombreCliente.Trim()}.\nTotal pendiente: {total.ToString("C2", new CultureInfo("es-MX"))}",
+                    "Fiado registrado", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                LimpiarCarrito();
+                CargarProductosDisponibles();
+
+                if (FindForm() is FormPrincipal principal)
+                    principal.NotificarFiadoRegistrado();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al registrar el fiado: " + ex.Message, "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private string? SolicitarNombreFiador(decimal total)
+        {
+            using var frm = new Form
+            {
+                Text = "Fiar Venta",
+                ClientSize = new Size(370, 198),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                BackColor = EstiloUI.Blanco
+            };
+
+            var lblInfo = new Label
+            {
+                Text = $"Total a fiar: {total.ToString("C2", new CultureInfo("es-MX"))}",
+                Location = new Point(22, 16),
+                Size = new Size(326, 24),
+                Font = new Font(EstiloUI.FuenteBase, 11f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0x1E, 0x3A, 0x8A)
+            };
+
+            var lblNombre = EstiloUI.CrearEtiqueta("Nombre del cliente / fiador:");
+            lblNombre.Location = new Point(22, 48);
+            lblNombre.AutoSize = true;
+
+            var txtNombre = new TextBox { Location = new Point(22, 70), Size = new Size(326, 28) };
+            EstiloUI.EstilizarEntrada(txtNombre);
+            EstiloUI.EstablecerPlaceholder(txtNombre, "Ej. Juan Pérez");
+
+            var btnOk = new Button
+            {
+                Text = "Guardar Fiado",
+                Location = new Point(22, 124),
+                Size = new Size(158, 38),
+                Cursor = Cursors.Hand,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(0x1E, 0x40, 0xAF),
+                ForeColor = EstiloUI.Blanco,
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
+            };
+            btnOk.FlatAppearance.BorderSize = 0;
+
+            var btnCancel = new Button
+            {
+                Text = "Cancelar",
+                DialogResult = DialogResult.Cancel,
+                Location = new Point(190, 124),
+                Size = new Size(158, 38),
+                Cursor = Cursors.Hand,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(0xF1, 0xF5, 0xF9),
+                ForeColor = EstiloUI.FondoOscuro,
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
+            };
+            btnCancel.FlatAppearance.BorderSize = 1;
+            btnCancel.FlatAppearance.BorderColor = Color.FromArgb(0xCB, 0xD5, 0xE1);
+
+            string? resultado = null;
+            btnOk.Click += (_, _) =>
+            {
+                if (string.IsNullOrWhiteSpace(txtNombre.Text))
+                {
+                    MessageBox.Show("Ingresa el nombre de la persona que fía.", "Nombre requerido",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    txtNombre.Focus();
+                    return;
+                }
+                resultado = txtNombre.Text.Trim();
+                frm.DialogResult = DialogResult.OK;
+                frm.Close();
+            };
+
+            frm.Controls.AddRange(new Control[] { lblInfo, lblNombre, txtNombre, btnOk, btnCancel });
+            frm.AcceptButton = btnOk;
+            frm.CancelButton = btnCancel;
+            frm.Shown += (_, _) => txtNombre.Focus();
+
+            return frm.ShowDialog(this) == DialogResult.OK ? resultado : null;
+        }
+
         private void BtnCobrar_Click(object? sender, EventArgs e)
         {
             if (_carrito.Count == 0) return;
             decimal subtotal = 0;
             foreach (var l in _carrito) subtotal += l.Subtotal;
             decimal agregado = 0;
-            if (!string.IsNullOrWhiteSpace(txtAgregado.Text))
-                IntentarParsearMonto(txtAgregado.Text, out agregado);
+            if (!string.IsNullOrWhiteSpace(txtAgregado.Text) && IntentarParsearMonto(txtAgregado.Text, out decimal parsed) && parsed > 0m)
+                agregado = parsed;
             decimal total = subtotal + agregado;
             if (!IntentarParsearMonto(txtPagaCon.Text, out decimal pagacon) || pagacon < total) return;
 
