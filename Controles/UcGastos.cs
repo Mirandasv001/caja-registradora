@@ -571,9 +571,7 @@ namespace CajaRegistradora.Controles
                     return;
                 }
 
-                bool montoValido =
-                    decimal.TryParse(montoLimpio, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal monto) ||
-                    decimal.TryParse(montoLimpio, NumberStyles.Any, CultureInfo.CurrentCulture, out monto);
+                bool montoValido = Moneda.IntentarParsearMonto(montoLimpio, out decimal monto);
                 if (!montoValido || monto <= 0m)
                 {
                     MessageBox.Show("Ingresa un monto válido mayor a $0.00.", "Monto inválido",

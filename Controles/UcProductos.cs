@@ -358,7 +358,8 @@ namespace CajaRegistradora.Controles
                 using var conexion = ConexionDB.ObtenerConexion();
                 string codigo = txtCodigo.Text.Trim();
                 string nombre = txtNombre.Text.Trim();
-                decimal precio = decimal.Parse(txtPrecio.Text.Trim(), System.Globalization.NumberStyles.Any);
+                // El precio ya fue validado en ValidarFormulario() con esta misma función.
+                Moneda.IntentarParsearMonto(txtPrecio.Text, out decimal precio);
                 int stock = string.IsNullOrWhiteSpace(txtStock.Text) ? 0 : int.Parse(txtStock.Text.Trim());
                 int activo = chkActivo.Checked ? 1 : 0;
 
@@ -451,7 +452,7 @@ namespace CajaRegistradora.Controles
                 return Notificar("El nombre es obligatorio.", txtNombre);
             if (string.IsNullOrWhiteSpace(txtCodigo.Text))
                 return Notificar("El código es obligatorio.", txtCodigo);
-            if (!decimal.TryParse(txtPrecio.Text.Trim(), System.Globalization.NumberStyles.Any, null, out decimal precio) || precio <= 0)
+            if (!Moneda.IntentarParsearMonto(txtPrecio.Text, out decimal precio) || precio <= 0)
                 return Notificar("El precio debe ser mayor a 0.", txtPrecio);
             if (!string.IsNullOrWhiteSpace(txtStock.Text) && !int.TryParse(txtStock.Text.Trim(), out _))
                 return Notificar("El stock debe ser un número entero.", txtStock);

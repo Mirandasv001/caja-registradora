@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Windows.Forms;
 using CajaRegistradora.Vistas;
 using Microsoft.Data.Sqlite;
+using static CajaRegistradora.Moneda;
 
 namespace CajaRegistradora.Controles
 {
@@ -979,13 +980,6 @@ namespace CajaRegistradora.Controles
             if (!string.IsNullOrWhiteSpace(txtAgregado?.Text) && IntentarParsearMonto(txtAgregado.Text, out decimal parsed) && parsed > 0m)
                 agregado = parsed;
             return subtotal + agregado;
-        }
-
-        private static bool IntentarParsearMonto(string? texto, out decimal valor)
-        {
-            string limpio = (texto ?? "").Replace("$", "").Trim();
-            return decimal.TryParse(limpio, NumberStyles.Any, CultureInfo.InvariantCulture, out valor) ||
-                   decimal.TryParse(limpio, NumberStyles.Any, CultureInfo.CurrentCulture, out valor);
         }
 
         private void CalcularVuelto()
