@@ -88,6 +88,34 @@ namespace CajaRegistradora
             using var indiceVentaFecha = conexion.CreateCommand();
             indiceVentaFecha.CommandText = "CREATE INDEX IF NOT EXISTS IX_Ventas_Fecha ON Ventas(Fecha);";
             indiceVentaFecha.ExecuteNonQuery();
+
+            // Liberar códigos de productos eliminados (Activo = 0) sin romper el historial de ventas
+            using var cmdPurga = conexion.CreateCommand();
+            cmdPurga.CommandText = @"
+                DELETE FROM Productos
+                WHERE Activo = 0
+                  AND Id NOT IN (SELECT DISTINCT ProductoId FROM DetalleVentas);
+                UPDATE Productos
+                SET Codigo = Codigo || '__del_' || Id
+                WHERE Activo = 0
+                  AND Codigo NOT LIKE '%__del_%';";
+            cmdPurga.ExecuteNonQuery();
+
+            // Insertar catálogo base adicional si aún no existe
+            using var cmdSeed = conexion.CreateCommand();
+            cmdSeed.CommandText = @"
+                INSERT OR IGNORE INTO Productos (Codigo, Nombre, Precio, Stock, Activo) VALUES
+                    ('0002', 'Powerade 600 ml', 1.25, 15, 1),
+                    ('0009', 'Raptor Energy 500 ml', 1.25, 18, 1),
+                    ('0011', 'Agua Cristal 600 ml', 0.60, 30, 1),
+                    ('0012', 'Jugo del Valle 413 ml', 0.85, 20, 1),
+                    ('0013', 'Kolashampan 500 ml', 0.75, 24, 1),
+                    ('0014', 'Pepsi 1.5 L', 1.40, 15, 1),
+                    ('0015', 'Doritos Nacho', 0.65, 25, 1),
+                    ('0016', 'Tortrix Limón', 0.25, 40, 1),
+                    ('0017', 'Galletas Oreo (paquete)', 0.60, 20, 1),
+                    ('0018', 'Pan Dulce (pieza)', 0.25, 30, 1);";
+            cmdSeed.ExecuteNonQuery();
         }
     }
 }

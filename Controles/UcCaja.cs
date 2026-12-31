@@ -648,7 +648,7 @@ namespace CajaRegistradora.Controles
                     sql += " AND (Codigo LIKE $filtro OR Nombre LIKE $filtro)";
                     comando.Parameters.AddWithValue("$filtro", "%" + filtro + "%");
                 }
-                sql += " ORDER BY CASE WHEN Stock > 0 THEN 0 ELSE 1 END, Nombre LIMIT 100;";
+                sql += " ORDER BY CAST(Codigo AS INTEGER) ASC, Codigo ASC LIMIT 100;";
                 comando.CommandText = sql;
 
                 var tabla = new DataTable();
