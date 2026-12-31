@@ -20,7 +20,6 @@ namespace CajaRegistradora.Vistas
         private Button btnTogglePassword = null!;
         private Label lblError = null!;
         private Button btnIngresar = null!;
-        private Label lblSalir = null!;
 
         private bool _usuarioEnfocado;
         private bool _passwordEnfocado;
@@ -54,9 +53,7 @@ namespace CajaRegistradora.Vistas
             var icono = EstiloUI.ObtenerIconoAplicacion();
             if (icono != null) Icon = icono;
 
-            // ══════════════════════════════════════════════════════════════
-            //  Panel Izquierdo — Identidad / Marca
-            // ══════════════════════════════════════════════════════════════
+            // Panel izquierdo
             panelMarca = new Panel
             {
                 Location = new Point(0, 0),
@@ -127,21 +124,7 @@ namespace CajaRegistradora.Vistas
             };
             panelMarca.Controls.Add(lblMarcaSub);
 
-            var lblVersion = new Label
-            {
-                Text = "Uso exclusivo de personal autorizado",
-                Location = new Point(14, 404),
-                Size = new Size(242, 22),
-                Font = new Font(EstiloUI.FuenteBase, 8f, FontStyle.Regular),
-                ForeColor = Color.FromArgb(0x88, 0x99, 0xB0),
-                AutoSize = false,
-                TextAlign = ContentAlignment.MiddleCenter
-            };
-            panelMarca.Controls.Add(lblVersion);
-
-            // ══════════════════════════════════════════════════════════════
-            //  Panel Derecho — Formulario de Acceso
-            // ══════════════════════════════════════════════════════════════
+            // Panel derecho
             panelFormulario = new Panel
             {
                 Location = new Point(270, 0),
@@ -297,11 +280,11 @@ namespace CajaRegistradora.Vistas
             };
             panelFormulario.Controls.Add(lblError);
 
-            // --- Botón Ingresar (bordes redondeados con antialiasing) ---
+            // Botón Ingresar
             btnIngresar = new Button
             {
                 Text = "Ingresar",
-                Location = new Point(x, 304),
+                Location = new Point(x, 314),
                 Size = new Size(w, 44),
                 Cursor = Cursors.Hand,
                 BackColor = EstiloUI.Blanco,
@@ -340,31 +323,6 @@ namespace CajaRegistradora.Vistas
             };
             btnIngresar.Click += BtnIngresar_Click;
             panelFormulario.Controls.Add(btnIngresar);
-
-            // --- Enlace Salir del sistema ---
-            lblSalir = new Label
-            {
-                Text = "Salir del sistema",
-                Location = new Point(x, 368),
-                Size = new Size(w, 26),
-                AutoSize = false,
-                TextAlign = ContentAlignment.MiddleCenter,
-                ForeColor = ColorTextoSecundario,
-                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Regular),
-                Cursor = Cursors.Hand
-            };
-            lblSalir.MouseEnter += (_, _) =>
-            {
-                lblSalir.ForeColor = ColorPeligro;
-                lblSalir.Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Underline);
-            };
-            lblSalir.MouseLeave += (_, _) =>
-            {
-                lblSalir.ForeColor = ColorTextoSecundario;
-                lblSalir.Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Regular);
-            };
-            lblSalir.Click += (_, _) => Application.Exit();
-            panelFormulario.Controls.Add(lblSalir);
         }
 
         private static Panel CrearContenedorEntrada(Point ubicacion, Size tamano, Func<bool> estaEnfocado)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Windows.Forms;
 using Microsoft.Data.Sqlite;
@@ -18,6 +19,7 @@ namespace CajaRegistradora.Controles
         private DateTimePicker dtpDesde = null!;
         private Label lblHasta = null!;
         private DateTimePicker dtpHasta = null!;
+        private Button btnTopProductos = null!;
         private Button btnExportarExcel = null!;
         private Button btnLimpiarHistorial = null!;
         private DataGridView dgvVentas = null!;
@@ -50,6 +52,7 @@ namespace CajaRegistradora.Controles
                     System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
                 .SetValue(dgvVentas, true, null);
 
+            btnTopProductos.Click += BtnTopProductos_Click;
             btnExportarExcel.Click += BtnExportarExcel_Click;
             btnLimpiarHistorial.Click += BtnLimpiarHistorial_Click;
             btnVerDetalle.Click += BtnVerDetalle_Click;
@@ -145,6 +148,21 @@ namespace CajaRegistradora.Controles
             };
             panelEncabezado.Controls.Add(dtpHasta);
             _cargandoFechas = false;
+
+            btnTopProductos = new Button
+            {
+                Text = "Top 3 Productos",
+                Size = new Size(142, 34),
+                Cursor = Cursors.Hand,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(0x1E, 0x40, 0xAF),
+                ForeColor = EstiloUI.Blanco,
+                Font = new Font(EstiloUI.FuenteBase, 9.2f, FontStyle.Bold),
+                UseVisualStyleBackColor = false
+            };
+            btnTopProductos.FlatAppearance.BorderSize = 0;
+            btnTopProductos.FlatAppearance.MouseOverBackColor = Color.FromArgb(0x1D, 0x4E, 0xD8);
+            panelEncabezado.Controls.Add(btnTopProductos);
 
             btnExportarExcel = new Button
             {
@@ -310,6 +328,7 @@ namespace CajaRegistradora.Controles
 
             btnLimpiarHistorial.Location = new Point(wEnc - btnLimpiarHistorial.Width, 12);
             btnExportarExcel.Location = new Point(btnLimpiarHistorial.Left - btnExportarExcel.Width - 10, 12);
+            btnTopProductos.Location = new Point(btnExportarExcel.Left - btnTopProductos.Width - 10, 12);
 
             int xFiltro = lblTitulo.Right + 24;
             lblDesde.Location = new Point(xFiltro, 20);
@@ -318,8 +337,8 @@ namespace CajaRegistradora.Controles
             lblHasta.Location = new Point(dtpDesde.Right + 14, 20);
             dtpHasta.Location = new Point(lblHasta.Right + 6, 15);
 
-            // Si el ancho es reducido, ajustar para no encimar con Exportar a Excel
-            int limiteDerecho = btnExportarExcel.Left - 14;
+            // Si el ancho es reducido, ajustar para no encimar con los botones de acción
+            int limiteDerecho = btnTopProductos.Left - 14;
             if (dtpHasta.Right > limiteDerecho)
             {
                 int exceso = dtpHasta.Right - limiteDerecho;
@@ -535,6 +554,299 @@ namespace CajaRegistradora.Controles
                 MessageBox.Show("Error al cargar el historial: " + ex.Message, "Caja Registradora",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private sealed record ProductoTop(string Nombre, int Unidades, decimal TotalDinero, int StockActual);
+
+        private sealed class PanelGraficaBarras : Panel
+        {
+            public PanelGraficaBarras()
+            {
+                DoubleBuffered = true;
+                ResizeRedraw = true;
+            }
+        }
+
+        private void BtnTopProductos_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                string desde = dtpDesde.Value.Date.ToString("yyyy-MM-dd 00:00:00", CultureInfo.InvariantCulture);
+                string hasta = dtpHasta.Value.Date.ToString("yyyy-MM-dd 23:59:59", CultureInfo.InvariantCulture);
+
+                var top = new List<ProductoTop>();
+                using (var conexion = ConexionDB.ObtenerConexion())
+                using (var cmd = conexion.CreateCommand())
+                {
+                    cmd.CommandText = @"
+                        SELECT p.Nombre,
+                               SUM(dv.Cantidad) AS TotalUnidades,
+                               SUM(dv.Subtotal) AS TotalDinero,
+                               CASE WHEN p.Stock < 0 THEN 0 ELSE p.Stock END AS StockActual
+                        FROM Ventas v
+                        JOIN DetalleVentas dv ON dv.VentaId = v.Id
+                        JOIN Productos p ON p.Id = dv.ProductoId
+                        WHERE v.Fecha >= $desde AND v.Fecha <= $hasta
+                        GROUP BY p.Id, p.Nombre, p.Stock
+                        ORDER BY TotalUnidades DESC, TotalDinero DESC
+                        LIMIT 3;";
+                    cmd.Parameters.AddWithValue("$desde", desde);
+                    cmd.Parameters.AddWithValue("$hasta", hasta);
+
+                    using var lector = cmd.ExecuteReader();
+                    while (lector.Read())
+                    {
+                        top.Add(new ProductoTop(
+                            Nombre: lector.IsDBNull(0) ? "Sin nombre" : lector.GetString(0),
+                            Unidades: lector.GetInt32(1),
+                            TotalDinero: lector.GetDecimal(2),
+                            StockActual: lector.GetInt32(3)));
+                    }
+                }
+
+                if (top.Count == 0)
+                {
+                    MessageBox.Show("No hay productos vendidos en el rango de fechas seleccionado.", "Top 3 Productos",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                MostrarVentanaTopProductos(top);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al generar la gráfica: " + ex.Message, "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void MostrarVentanaTopProductos(List<ProductoTop> top)
+        {
+            var cultura = new CultureInfo("es-MX");
+            string periodo = $"{dtpDesde.Value:dd/MM/yyyy} al {dtpHasta.Value:dd/MM/yyyy}";
+
+            using var frm = new Form
+            {
+                Text = "Top 3 Productos Más Vendidos",
+                ClientSize = new Size(680, 480),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                BackColor = EstiloUI.Blanco
+            };
+
+            var panelTop = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 68,
+                BackColor = EstiloUI.Blanco,
+                Padding = new Padding(24, 14, 24, 8)
+            };
+            var lblTit = new Label
+            {
+                Text = "Top 3 Productos Más Vendidos",
+                Dock = DockStyle.Top,
+                Height = 28,
+                Font = new Font(EstiloUI.FuenteBase, 14f, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0x0F, 0x17, 0x2A)
+            };
+            var lblSub = new Label
+            {
+                Text = $"Período analizado: {periodo}",
+                Dock = DockStyle.Bottom,
+                Height = 20,
+                Font = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Regular),
+                ForeColor = Color.FromArgb(0x64, 0x74, 0x8B)
+            };
+            panelTop.Controls.Add(lblTit);
+            panelTop.Controls.Add(lblSub);
+
+            Color[] coloresBarras =
+            {
+                Color.FromArgb(0x1E, 0x40, 0xAF),
+                Color.FromArgb(0x0E, 0xA5, 0xE9),
+                Color.FromArgb(0xF9, 0x73, 0x16)
+            };
+
+            var panelGrafica = new PanelGraficaBarras
+            {
+                Dock = DockStyle.Fill,
+                BackColor = EstiloUI.Blanco
+            };
+
+            panelGrafica.Paint += (_, pe) =>
+            {
+                var g = pe.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+                int padIzq = 48;
+                int padDer = 48;
+                int padArriba = 66;
+                int padAbajo = 104;
+
+                int anchoGraf = panelGrafica.ClientSize.Width - padIzq - padDer;
+                int altoGraf = panelGrafica.ClientSize.Height - padArriba - padAbajo;
+                if (anchoGraf <= 60 || altoGraf <= 60) return;
+
+                int baseY = padArriba + altoGraf;
+
+                // Líneas horizontales guía
+                using (var penGuia = new Pen(Color.FromArgb(0xE2, 0xE8, 0xF0), 1f) { DashStyle = DashStyle.Dash })
+                {
+                    for (int paso = 1; paso <= 4; paso++)
+                    {
+                        int yLinea = baseY - (altoGraf * paso / 4);
+                        g.DrawLine(penGuia, padIzq, yLinea, padIzq + anchoGraf, yLinea);
+                    }
+                }
+
+                // Línea base
+                using (var penBase = new Pen(Color.FromArgb(0x94, 0xA3, 0xB8), 1.5f))
+                    g.DrawLine(penBase, padIzq, baseY, padIzq + anchoGraf, baseY);
+
+                int maxUnidades = 1;
+                foreach (var item in top)
+                    if (item.Unidades > maxUnidades) maxUnidades = item.Unidades;
+
+                int cantidad = top.Count;
+                int anchoSlot = anchoGraf / cantidad;
+                int anchoBarra = Math.Min(110, Math.Max(64, (int)(anchoSlot * 0.52)));
+
+                using var fontCantidad = new Font(EstiloUI.FuenteBase, 13f, FontStyle.Bold);
+                using var fontDinero = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Bold);
+                using var fontNombre = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Bold);
+                using var fontRank = new Font(EstiloUI.FuenteBase, 8.5f, FontStyle.Bold);
+                using var fontStock = new Font(EstiloUI.FuenteBase, 8f, FontStyle.Bold);
+                using var brushOscuro = new SolidBrush(Color.FromArgb(0x0F, 0x17, 0x2A));
+                using var brushGris = new SolidBrush(Color.FromArgb(0x47, 0x55, 0x69));
+                using var brushAlerta = new SolidBrush(Color.FromArgb(0xC2, 0x41, 0x0C));
+                using var brushAgotado = new SolidBrush(Color.FromArgb(0xB9, 0x1C, 0x1C));
+                using var sfCentro = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Near, Trimming = StringTrimming.EllipsisCharacter };
+
+                for (int i = 0; i < cantidad; i++)
+                {
+                    var item = top[i];
+                    Color color = coloresBarras[i % coloresBarras.Length];
+                    int centroX = padIzq + (i * anchoSlot) + (anchoSlot / 2);
+                    int xBarra = centroX - (anchoBarra / 2);
+                    int altoBarra = Math.Max(22, (int)Math.Round((double)item.Unidades / maxUnidades * (altoGraf - 10)));
+                    int yBarra = baseY - altoBarra;
+
+                    // Barra con esquinas superiores redondeadas
+                    var rectBarra = new Rectangle(xBarra, yBarra, anchoBarra, altoBarra);
+                    using (var ruta = CrearRutaBarraSuperiorRedondeada(rectBarra, 8))
+                    using (var brushBarra = new SolidBrush(color))
+                        g.FillPath(brushBarra, ruta);
+
+                    // Cantidad arriba de la barra
+                    string txtUds = $"{item.Unidades:N0} uds";
+                    var rectUds = new RectangleF(centroX - anchoSlot / 2f, yBarra - 50, anchoSlot, 26);
+                    g.DrawString(txtUds, fontCantidad, brushOscuro, rectUds, sfCentro);
+
+                    // Dinero generado debajo de la cantidad
+                    string txtDinero = item.TotalDinero.ToString("C2", cultura);
+                    var rectDinero = new RectangleF(centroX - anchoSlot / 2f, yBarra - 23, anchoSlot, 20);
+                    g.DrawString(txtDinero, fontDinero, brushGris, rectDinero, sfCentro);
+
+                    // Posición (#1, #2, #3)
+                    var rectRank = new RectangleF(centroX - anchoSlot / 2f, baseY + 8, anchoSlot, 18);
+                    using (var brushColor = new SolidBrush(color))
+                        g.DrawString($"#{i + 1}", fontRank, brushColor, rectRank, sfCentro);
+
+                    // Nombre del producto (hasta 2 líneas)
+                    var rectNombre = new RectangleF(centroX - (anchoSlot - 16) / 2f, baseY + 28, anchoSlot - 16, 38);
+                    g.DrawString(item.Nombre, fontNombre, brushOscuro, rectNombre, sfCentro);
+
+                    // Alerta si el stock actual es bajo o agotado
+                    if (item.StockActual <= 0)
+                    {
+                        var rectStock = new RectangleF(centroX - anchoSlot / 2f, baseY + 68, anchoSlot, 18);
+                        g.DrawString("Agotado", fontStock, brushAgotado, rectStock, sfCentro);
+                    }
+                    else if (item.StockActual <= 5)
+                    {
+                        var rectStock = new RectangleF(centroX - anchoSlot / 2f, baseY + 68, anchoSlot, 18);
+                        g.DrawString($"Stock bajo: {item.StockActual}", fontStock, brushAlerta, rectStock, sfCentro);
+                    }
+                }
+            };
+
+            var panelPieModal = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 56,
+                BackColor = Color.FromArgb(0xF8, 0xFA, 0xFC),
+                Padding = new Padding(24, 10, 24, 10)
+            };
+            panelPieModal.Paint += (_, pe) =>
+            {
+                using var pen = new Pen(Color.FromArgb(0xE2, 0xE8, 0xF0), 1f);
+                pe.Graphics.DrawLine(pen, 0, 0, panelPieModal.Width, 0);
+            };
+
+            int totalUdsTop = 0;
+            int conStockBajo = 0;
+            foreach (var item in top)
+            {
+                totalUdsTop += item.Unidades;
+                if (item.StockActual <= 5) conStockBajo++;
+            }
+
+            var lblResumenModal = new Label
+            {
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Regular),
+                ForeColor = conStockBajo > 0 ? Color.FromArgb(0xC2, 0x41, 0x0C) : Color.FromArgb(0x47, 0x55, 0x69),
+                Text = conStockBajo > 0
+                    ? $"Atención: {conStockBajo} {(conStockBajo == 1 ? "producto" : "productos")} del Top 3 con stock bajo o agotado."
+                    : $"Total entre los {top.Count} más vendidos: {totalUdsTop:N0} {(totalUdsTop == 1 ? "unidad" : "unidades")}."
+            };
+
+            var btnCerrar = new Button
+            {
+                Text = "Cerrar",
+                DialogResult = DialogResult.OK,
+                Dock = DockStyle.Right,
+                Width = 104,
+                Cursor = Cursors.Hand,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = EstiloUI.FondoOscuro,
+                ForeColor = EstiloUI.Blanco,
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
+            };
+            btnCerrar.FlatAppearance.BorderSize = 0;
+
+            panelPieModal.Controls.Add(lblResumenModal);
+            panelPieModal.Controls.Add(btnCerrar);
+
+            frm.Controls.Add(panelGrafica);
+            frm.Controls.Add(panelTop);
+            frm.Controls.Add(panelPieModal);
+            frm.AcceptButton = btnCerrar;
+            frm.CancelButton = btnCerrar;
+            frm.ShowDialog(this);
+        }
+
+        private static GraphicsPath CrearRutaBarraSuperiorRedondeada(Rectangle rect, int radio)
+        {
+            int r = Math.Min(radio, Math.Min(rect.Width / 2, rect.Height / 2));
+            int d = r * 2;
+            var ruta = new GraphicsPath();
+            if (r <= 0)
+            {
+                ruta.AddRectangle(rect);
+                return ruta;
+            }
+            ruta.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            ruta.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            ruta.AddLine(rect.Right, rect.Y + r, rect.Right, rect.Bottom);
+            ruta.AddLine(rect.Right, rect.Bottom, rect.X, rect.Bottom);
+            ruta.AddLine(rect.X, rect.Bottom, rect.X, rect.Y + r);
+            ruta.CloseFigure();
+            return ruta;
         }
 
         private void BtnExportarExcel_Click(object? sender, EventArgs e)
