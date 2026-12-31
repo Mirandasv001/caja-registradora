@@ -64,10 +64,10 @@ namespace CajaRegistradora.Vistas
             lblApp = new Label
             {
                 Text = "CAJA REGISTRADORA",
-                Font = new Font(EstiloUI.FuenteBase, 12f, FontStyle.Bold),
+                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
                 ForeColor = EstiloUI.Blanco,
                 AutoSize = false,
-                TextAlign = ContentAlignment.MiddleLeft
+                TextAlign = ContentAlignment.MiddleCenter
             };
 
             lblUsuario = new Label
@@ -163,14 +163,9 @@ namespace CajaRegistradora.Vistas
             panelHeader.Height = 60;
 
             // Título de la app en el menú lateral (arriba del logo)
-            lblApp.Text = "CAJA REGISTRADORA";
             lblApp.Location = new Point(6, 12);
             lblApp.Width = panelMenu.Width - 12;
             lblApp.Height = 46;
-            lblApp.AutoSize = false;
-            lblApp.Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold);
-            lblApp.ForeColor = Color.White;
-            lblApp.TextAlign = ContentAlignment.MiddleCenter;
 
             // Marco con logo centrado entre el título y los botones
             int tamanoLogo = 140;
@@ -235,9 +230,9 @@ namespace CajaRegistradora.Vistas
                 FlatAppearance = { BorderSize = 0 },
                 BackColor = EstiloUI.FondoOscuro,
                 ForeColor = Color.WhiteSmoke,
-                Font = EstiloUI.BotonMenu(),
+                Font = new Font(EstiloUI.FuenteBase, 9.2f, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(18, 0, 0, 0),
+                Padding = new Padding(16, 0, 10, 0),
                 Cursor = Cursors.Hand,
                 UseVisualStyleBackColor = false
             };

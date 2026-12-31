@@ -690,7 +690,8 @@ namespace CajaRegistradora.Controles
             bool autorizado = false;
             btnConfirmar.Click += (_, _) =>
             {
-                if (txtPass.Text != "1234")
+                string usuarioActivo = string.IsNullOrEmpty(SesionGlobal.NombreUsuario) ? "admin" : SesionGlobal.NombreUsuario;
+                if (!RepositorioUsuarios.ValidarCredenciales(usuarioActivo, txtPass.Text, out _))
                 {
                     lblErrorPass.Text = "Contraseña incorrecta. Operación cancelada.";
                     lblErrorPass.Visible = true;

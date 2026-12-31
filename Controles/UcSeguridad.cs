@@ -52,7 +52,7 @@ namespace CajaRegistradora.Controles
         {
             panelTarjeta = new Panel
             {
-                Size = new Size(520, 412),
+                Size = new Size(680, 500),
                 BackColor = EstiloUI.Blanco
             };
             panelTarjeta.Paint += (_, e) =>
@@ -60,19 +60,19 @@ namespace CajaRegistradora.Controles
                 using var pen = new Pen(EstiloUI.GrisBorde, 1f);
                 e.Graphics.DrawRectangle(pen, 0, 0, panelTarjeta.Width - 1, panelTarjeta.Height - 1);
                 using var barraTop = new SolidBrush(ColorAzulAdmin);
-                e.Graphics.FillRectangle(barraTop, 0, 0, panelTarjeta.Width, 4);
+                e.Graphics.FillRectangle(barraTop, 0, 0, panelTarjeta.Width, 5);
             };
             Controls.Add(panelTarjeta);
 
-            int x = 36;
-            int w = 448;
+            int x = 48;
+            int w = 584;
 
             var lblTitulo = new Label
             {
                 Text = "Cambiar Contraseña",
-                Location = new Point(x, 26),
-                Size = new Size(w, 34),
-                Font = EstiloUI.TituloSeccion(),
+                Location = new Point(x, 32),
+                Size = new Size(w, 38),
+                Font = new Font(EstiloUI.FuenteBase, 16f, FontStyle.Bold),
                 ForeColor = ColorAzulAdminOscuro,
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft
@@ -81,7 +81,7 @@ namespace CajaRegistradora.Controles
 
             var separador = new Panel
             {
-                Location = new Point(x, 66),
+                Location = new Point(x, 78),
                 Size = new Size(w, 1),
                 BackColor = Color.FromArgb(0xE2, 0xE8, 0xF0)
             };
@@ -90,7 +90,7 @@ namespace CajaRegistradora.Controles
             CrearGrupoPassword(
                 "Contraseña actual",
                 "Ingresa tu contraseña actual",
-                x, 84, w,
+                x, 102, w,
                 () => _actualEnfocado,
                 v => _actualEnfocado = v,
                 out cajaActual, out txtActual, out btnToggleActual);
@@ -98,7 +98,7 @@ namespace CajaRegistradora.Controles
             CrearGrupoPassword(
                 $"Nueva contraseña (mínimo {RepositorioUsuarios.LongitudMinimaPassword} caracteres)",
                 "Ingresa la nueva contraseña",
-                x, 162, w,
+                x, 194, w,
                 () => _nuevaEnfocado,
                 v => _nuevaEnfocado = v,
                 out cajaNueva, out txtNueva, out btnToggleNueva);
@@ -106,7 +106,7 @@ namespace CajaRegistradora.Controles
             CrearGrupoPassword(
                 "Confirmar nueva contraseña",
                 "Vuelve a escribir la nueva contraseña",
-                x, 240, w,
+                x, 286, w,
                 () => _confirmarEnfocado,
                 v => _confirmarEnfocado = v,
                 out cajaConfirmar, out txtConfirmar, out btnToggleConfirmar);
@@ -114,9 +114,9 @@ namespace CajaRegistradora.Controles
             lblEstado = new Label
             {
                 Text = "",
-                Location = new Point(x, 314),
-                Size = new Size(w, 22),
-                Font = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Bold),
+                Location = new Point(x, 374),
+                Size = new Size(w, 26),
+                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold),
                 ForeColor = ColorError,
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft,
@@ -127,12 +127,12 @@ namespace CajaRegistradora.Controles
             btnGuardar = new Button
             {
                 Text = "Guardar contraseña",
-                Location = new Point(x, 344),
-                Size = new Size(230, 42),
+                Location = new Point(x, 412),
+                Size = new Size(270, 48),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = ColorAzulAdmin,
                 ForeColor = EstiloUI.Blanco,
-                Font = EstiloUI.BotonPrincipal(),
+                Font = new Font(EstiloUI.FuenteBase, 10.5f, FontStyle.Bold),
                 Cursor = Cursors.Hand,
                 UseVisualStyleBackColor = false
             };
@@ -147,15 +147,16 @@ namespace CajaRegistradora.Controles
             btnLimpiar = new Button
             {
                 Text = "Limpiar",
-                Location = new Point(x + 244, 344),
-                Size = new Size(124, 42)
+                Location = new Point(x + 286, 412),
+                Size = new Size(150, 48)
             };
             EstiloUI.EstilizarBotonContorno(
                 btnLimpiar,
                 colorTexto: ColorAzulAdmin,
                 colorBorde: Color.FromArgb(0xBF, 0xDB, 0xFE),
                 colorHover: Color.FromArgb(0xEF, 0xF6, 0xFF));
-            btnLimpiar.Height = 42;
+            btnLimpiar.Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold);
+            btnLimpiar.Height = 48;
             btnLimpiar.Click += (_, _) => LimpiarFormulario(ocultarEstado: true);
             panelTarjeta.Controls.Add(btnLimpiar);
 
@@ -185,8 +186,8 @@ namespace CajaRegistradora.Controles
             {
                 Text = etiqueta,
                 Location = new Point(x, y),
-                Size = new Size(w, 20),
-                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold),
+                Size = new Size(w, 24),
+                Font = new Font(EstiloUI.FuenteBase, 10f, FontStyle.Bold),
                 ForeColor = ColorAzulAdminOscuro,
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft
@@ -195,8 +196,8 @@ namespace CajaRegistradora.Controles
 
             var panel = new Panel
             {
-                Location = new Point(x, y + 24),
-                Size = new Size(w, 42),
+                Location = new Point(x, y + 28),
+                Size = new Size(w, 48),
                 BackColor = EstiloUI.Blanco,
                 Cursor = Cursors.IBeam
             };
@@ -222,9 +223,9 @@ namespace CajaRegistradora.Controles
                 BorderStyle = BorderStyle.None,
                 BackColor = ColorCampoReposo,
                 ForeColor = EstiloUI.TextoOscuro,
-                Font = new Font(EstiloUI.FuenteBase, 10.5f, FontStyle.Regular),
-                Location = new Point(12, 11),
-                Size = new Size(w - 102, 22),
+                Font = new Font(EstiloUI.FuenteBase, 11f, FontStyle.Regular),
+                Location = new Point(14, 13),
+                Size = new Size(w - 112, 24),
                 UseSystemPasswordChar = true
             };
             EstiloUI.EstablecerPlaceholder(input, placeholder);
@@ -232,13 +233,13 @@ namespace CajaRegistradora.Controles
             var toggle = new Button
             {
                 Text = "Mostrar",
-                Location = new Point(w - 84, 6),
-                Size = new Size(76, 30),
+                Location = new Point(w - 92, 8),
+                Size = new Size(82, 32),
                 FlatStyle = FlatStyle.Flat,
                 Cursor = Cursors.Hand,
                 BackColor = ColorCampoReposo,
                 ForeColor = ColorAzulAdmin,
-                Font = new Font(EstiloUI.FuenteBase, 8.5f, FontStyle.Bold),
+                Font = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleCenter,
                 Padding = Padding.Empty,
                 TabStop = false
