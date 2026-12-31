@@ -71,11 +71,22 @@ namespace CajaRegistradora
                     FOREIGN KEY (ProductoId) REFERENCES Productos(Id)
                 );";
 
+            const string sqlUsuarios = @"
+                CREATE TABLE IF NOT EXISTS Usuarios (
+                    Id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+                    NombreUsuario      TEXT NOT NULL UNIQUE,
+                    PasswordHash       TEXT NOT NULL,
+                    Salt               TEXT NOT NULL,
+                    FechaActualizacion TEXT NOT NULL
+                );";
+
             using (var cmd = conexion.CreateCommand())
             {
-                cmd.CommandText = sqlProductos + sqlVentas + sqlDetalleVentas;
+                cmd.CommandText = sqlProductos + sqlVentas + sqlDetalleVentas + sqlUsuarios;
                 cmd.ExecuteNonQuery();
             }
+
+            RepositorioUsuarios.AsegurarUsuarioInicial(conexion);
 
             using var indiceProd = conexion.CreateCommand();
             indiceProd.CommandText = "CREATE INDEX IF NOT EXISTS IX_Productos_Codigo ON Productos(Codigo);";

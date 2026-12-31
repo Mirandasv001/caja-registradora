@@ -463,17 +463,25 @@ namespace CajaRegistradora.Vistas
                 return;
             }
 
-            if (usuario == "admin" && password == "1234")
+            try
             {
-                SesionGlobal.NombreUsuario = "admin";
-                AbrirPrincipal();
+                if (RepositorioUsuarios.ValidarCredenciales(usuario, password, out string usuarioReal))
+                {
+                    SesionGlobal.NombreUsuario = usuarioReal;
+                    AbrirPrincipal();
+                }
+                else
+                {
+                    lblError.Text = "Usuario o contraseña incorrectos.";
+                    lblError.Visible = true;
+                    txtPassword.Clear();
+                    txtPassword.Focus();
+                }
             }
-            else
+            catch (Exception ex)
             {
-                lblError.Text = "Usuario o contraseña incorrectos.";
+                lblError.Text = "Error al verificar credenciales: " + ex.Message;
                 lblError.Visible = true;
-                txtPassword.Clear();
-                txtPassword.Focus();
             }
         }
 

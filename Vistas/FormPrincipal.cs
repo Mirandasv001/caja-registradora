@@ -18,6 +18,7 @@ namespace CajaRegistradora.Vistas
         private Button btnCaja = null!;
         private Button btnProductos = null!;
         private Button btnHistorial = null!;
+        private Button btnSeguridad = null!;
         private Button btnCerrar = null!;
         private Label lblUsuario = null!;
         private Label lblApp = null!;
@@ -27,6 +28,7 @@ namespace CajaRegistradora.Vistas
         private UcCaja? _vistaCaja;
         private UcProductos? _vistaProductos;
         private UcHistorial? _vistaHistorial;
+        private UcSeguridad? _vistaSeguridad;
         private Button? _botonActivo;
 
         public FormPrincipal()
@@ -99,10 +101,12 @@ namespace CajaRegistradora.Vistas
             btnProductos = CrearBotonMenu("Productos");
             btnProductos.Visible = false;
             btnHistorial = CrearBotonMenu("Historial Ventas");
+            btnSeguridad = CrearBotonMenu("Cambiar Contraseña");
 
             btnCaja.Click += (_, _) => MostrarVistaCaja();
             btnProductos.Click += (_, _) => MostrarVistaProductos();
             btnHistorial.Click += (_, _) => MostrarVistaHistorial();
+            btnSeguridad.Click += (_, _) => MostrarVistaSeguridad();
 
             // Agregar al formulario
             Controls.Add(panelMenu);
@@ -139,6 +143,7 @@ namespace CajaRegistradora.Vistas
             panelMenu.Controls.Add(btnCaja);
             panelMenu.Controls.Add(btnProductos);
             panelMenu.Controls.Add(btnHistorial);
+            panelMenu.Controls.Add(btnSeguridad);
             panelMenu.Controls.Add(btnCerrar);
         }
 
@@ -204,6 +209,11 @@ namespace CajaRegistradora.Vistas
             btnHistorial.Width = panelMenu.Width;
             btnHistorial.Height = 48;
 
+            btnSeguridad.Left = 0;
+            btnSeguridad.Top = btnHistorial.Bottom + 8;
+            btnSeguridad.Width = panelMenu.Width;
+            btnSeguridad.Height = 48;
+
             // Botón Cerrar en menú lateral (abajo, centrado, margen 16px lados, 20px abajo)
             btnCerrar.Height = 36;
             btnCerrar.Left = 16;
@@ -253,12 +263,13 @@ namespace CajaRegistradora.Vistas
             _vistaCaja?.Hide();
             _vistaProductos?.Hide();
             _vistaHistorial?.Hide();
+            _vistaSeguridad?.Hide();
         }
 
         private void ResaltarBoton(Button activo)
         {
             _botonActivo = activo;
-            foreach (var b in new[] { btnCaja, btnProductos, btnHistorial })
+            foreach (var b in new[] { btnCaja, btnProductos, btnHistorial, btnSeguridad })
             {
                 bool esActivo = ReferenceEquals(b, activo);
                 b.BackColor = esActivo ? EstiloUI.HoverOscuro : EstiloUI.FondoOscuro;
@@ -306,6 +317,20 @@ namespace CajaRegistradora.Vistas
             _vistaHistorial.Show();
             _vistaHistorial.Actualizar();
             ResaltarBoton(btnHistorial);
+        }
+
+        private void MostrarVistaSeguridad()
+        {
+            if (_vistaSeguridad == null)
+            {
+                _vistaSeguridad = new UcSeguridad { Dock = DockStyle.Fill };
+                panelContenedor.Controls.Add(_vistaSeguridad);
+            }
+            OcultarVistas();
+            _vistaSeguridad.BringToFront();
+            _vistaSeguridad.Show();
+            _vistaSeguridad.Actualizar();
+            ResaltarBoton(btnSeguridad);
         }
 
         private void CargarLogo()
