@@ -171,7 +171,7 @@ namespace CajaRegistradora.Controles
 
             _tarjetasKpi[0] = CrearTarjetaKpi("GASTADO HOY", Color.FromArgb(0xDC, 0x26, 0x26), out lblKpiHoyValor, out lblKpiHoySub);
             _tarjetasKpi[1] = CrearTarjetaKpi("GASTOS DEL RANGO", Color.FromArgb(0xEA, 0x58, 0x0C), out lblKpiRangoValor, out lblKpiRangoSub);
-            _tarjetasKpi[2] = CrearTarjetaKpi("GANANCIA NETA (RANGO)", Color.FromArgb(0x16, 0xA3, 0x4A), out lblKpiNetoValor, out lblKpiNetoSub);
+            _tarjetasKpi[2] = CrearTarjetaKpi("BALANCE OPERATIVO (RANGO)", Color.FromArgb(0x16, 0xA3, 0x4A), out lblKpiNetoValor, out lblKpiNetoSub);
             foreach (var tarjeta in _tarjetasKpi)
                 panelKpis.Controls.Add(tarjeta);
 

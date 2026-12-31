@@ -25,6 +25,10 @@ namespace CajaRegistradora.Vistas
         private bool _passwordEnfocado;
         private bool _btnIngresarHover;
         private bool _btnIngresarPressed;
+        private int _intentosFallidos;
+        private DateTime? _bloqueadoHasta;
+        private const int MaxIntentosFallidos = 5;
+        private const int SegundosBloqueo = 30;
 
         private static readonly Color ColorCampoReposo = Color.FromArgb(0xF8, 0xFA, 0xFC);
         private static readonly Color ColorBordeReposo = Color.FromArgb(0xCB, 0xD5, 0xE1);
@@ -409,6 +413,20 @@ namespace CajaRegistradora.Vistas
 
         private void BtnIngresar_Click(object? sender, EventArgs? e)
         {
+            if (_bloqueadoHasta.HasValue)
+            {
+                var restante = _bloqueadoHasta.Value - DateTime.Now;
+                if (restante > TimeSpan.Zero)
+                {
+                    int segs = (int)Math.Ceiling(restante.TotalSeconds);
+                    lblError.Text = $"Demasiados intentos. Espera {segs}s para reintentar.";
+                    lblError.Visible = true;
+                    return;
+                }
+                _bloqueadoHasta = null;
+                _intentosFallidos = 0;
+            }
+
             string usuario = txtUsuario.Text.Trim();
             string password = txtPassword.Text;
 
@@ -425,12 +443,24 @@ namespace CajaRegistradora.Vistas
             {
                 if (RepositorioUsuarios.ValidarCredenciales(usuario, password, out string usuarioReal))
                 {
+                    _intentosFallidos = 0;
+                    _bloqueadoHasta = null;
                     SesionGlobal.NombreUsuario = usuarioReal;
                     AbrirPrincipal();
                 }
                 else
                 {
-                    lblError.Text = "Usuario o contraseña incorrectos.";
+                    _intentosFallidos++;
+                    if (_intentosFallidos >= MaxIntentosFallidos)
+                    {
+                        _bloqueadoHasta = DateTime.Now.AddSeconds(SegundosBloqueo);
+                        lblError.Text = $"Demasiados intentos. Espera {SegundosBloqueo}s para reintentar.";
+                    }
+                    else
+                    {
+                        int restantes = MaxIntentosFallidos - _intentosFallidos;
+                        lblError.Text = $"Usuario o contraseña incorrectos ({restantes} intento(s) restante(s)).";
+                    }
                     lblError.Visible = true;
                     txtPassword.Clear();
                     txtPassword.Focus();

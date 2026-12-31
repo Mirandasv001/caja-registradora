@@ -29,6 +29,9 @@ namespace CajaRegistradora
         {
             var conexion = new SqliteConnection(CadenaConexion);
             conexion.Open();
+            using var pragma = conexion.CreateCommand();
+            pragma.CommandText = "PRAGMA foreign_keys = ON;";
+            pragma.ExecuteNonQuery();
             return conexion;
         }
 
@@ -45,7 +48,7 @@ namespace CajaRegistradora
                     Id          INTEGER PRIMARY KEY AUTOINCREMENT,
                     Codigo      TEXT NOT NULL UNIQUE,
                     Nombre      TEXT NOT NULL,
-                    Precio      REAL NOT NULL CHECK(Precio > 0),
+                    Precio      NUMERIC NOT NULL CHECK(Precio > 0),
                     Stock       INTEGER NOT NULL DEFAULT 0,
                     Activo      INTEGER NOT NULL DEFAULT 1
                 );";
@@ -54,9 +57,10 @@ namespace CajaRegistradora
                 CREATE TABLE IF NOT EXISTS Ventas (
                     Id             INTEGER PRIMARY KEY AUTOINCREMENT,
                     Fecha          TEXT NOT NULL,
-                    Total          REAL NOT NULL,
-                    MontoRecibido  REAL NOT NULL,
-                    Vuelto         REAL NOT NULL
+                    Total          NUMERIC NOT NULL,
+                    MontoRecibido  NUMERIC NOT NULL,
+                    Vuelto         NUMERIC NOT NULL,
+                    Agregado       NUMERIC NOT NULL DEFAULT 0
                 );";
 
             const string sqlDetalleVentas = @"
@@ -65,8 +69,8 @@ namespace CajaRegistradora
                     VentaId        INTEGER NOT NULL,
                     ProductoId     INTEGER NOT NULL,
                     Cantidad       INTEGER NOT NULL,
-                    PrecioUnitario REAL NOT NULL,
-                    Subtotal       REAL NOT NULL,
+                    PrecioUnitario NUMERIC NOT NULL,
+                    Subtotal       NUMERIC NOT NULL,
                     FOREIGN KEY (VentaId)   REFERENCES Ventas(Id),
                     FOREIGN KEY (ProductoId) REFERENCES Productos(Id)
                 );";
@@ -86,7 +90,7 @@ namespace CajaRegistradora
                     Fecha     TEXT NOT NULL,
                     Categoria TEXT NOT NULL,
                     Concepto  TEXT NOT NULL,
-                    Monto     REAL NOT NULL CHECK(Monto > 0)
+                    Monto     NUMERIC NOT NULL CHECK(Monto > 0)
                 );";
 
             const string sqlFiados = @"
@@ -94,11 +98,12 @@ namespace CajaRegistradora
                     Id        INTEGER PRIMARY KEY AUTOINCREMENT,
                     Cliente   TEXT NOT NULL,
                     Fecha     TEXT NOT NULL,
-                    Total     REAL NOT NULL CHECK(Total > 0),
+                    Total     NUMERIC NOT NULL CHECK(Total > 0),
                     Detalle   TEXT NOT NULL DEFAULT '',
                     Pagado    INTEGER NOT NULL DEFAULT 0,
                     FechaPago TEXT NULL,
-                    VentaId   INTEGER NULL
+                    VentaId   INTEGER NULL,
+                    Agregado  NUMERIC NOT NULL DEFAULT 0
                 );";
 
             const string sqlDetalleFiados = @"
@@ -107,8 +112,8 @@ namespace CajaRegistradora
                     FiadoId        INTEGER NOT NULL,
                     ProductoId     INTEGER NOT NULL,
                     Cantidad       INTEGER NOT NULL,
-                    PrecioUnitario REAL NOT NULL,
-                    Subtotal       REAL NOT NULL,
+                    PrecioUnitario NUMERIC NOT NULL,
+                    Subtotal       NUMERIC NOT NULL,
                     FOREIGN KEY (FiadoId)    REFERENCES Fiados(Id),
                     FOREIGN KEY (ProductoId) REFERENCES Productos(Id)
                 );";
@@ -117,6 +122,20 @@ namespace CajaRegistradora
             {
                 cmd.CommandText = sqlProductos + sqlVentas + sqlDetalleVentas + sqlUsuarios + sqlGastos + sqlFiados + sqlDetalleFiados;
                 cmd.ExecuteNonQuery();
+            }
+
+            AsegurarColumna(conexion, "Ventas", "Agregado", "NUMERIC NOT NULL DEFAULT 0");
+            AsegurarColumna(conexion, "Fiados", "Agregado", "NUMERIC NOT NULL DEFAULT 0");
+
+            // Limpiar referencias huérfanas de fiados a ventas eliminadas
+            using (var cmdLimpiarRef = conexion.CreateCommand())
+            {
+                cmdLimpiarRef.CommandText = @"
+                    UPDATE Fiados
+                    SET VentaId = NULL
+                    WHERE VentaId IS NOT NULL
+                      AND VentaId NOT IN (SELECT Id FROM Ventas);";
+                cmdLimpiarRef.ExecuteNonQuery();
             }
 
             RepositorioUsuarios.AsegurarUsuarioInicial(conexion);
@@ -169,6 +188,22 @@ namespace CajaRegistradora
                     ('0017', 'Galletas Oreo (paquete)', 0.60, 20, 1),
                     ('0018', 'Pan Dulce (pieza)', 0.25, 30, 1);";
             cmdSeed.ExecuteNonQuery();
+        }
+
+        private static void AsegurarColumna(SqliteConnection conexion, string tabla, string columna, string definicion)
+        {
+            using var cmdInfo = conexion.CreateCommand();
+            cmdInfo.CommandText = $"PRAGMA table_info({tabla});";
+            using var lector = cmdInfo.ExecuteReader();
+            while (lector.Read())
+            {
+                if (string.Equals(lector.GetString(1), columna, StringComparison.OrdinalIgnoreCase))
+                    return;
+            }
+
+            using var cmdAlter = conexion.CreateCommand();
+            cmdAlter.CommandText = $"ALTER TABLE {tabla} ADD COLUMN {columna} {definicion};";
+            cmdAlter.ExecuteNonQuery();
         }
     }
 }

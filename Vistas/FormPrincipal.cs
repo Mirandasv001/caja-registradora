@@ -8,7 +8,7 @@ namespace CajaRegistradora.Vistas
 {
     /// <summary>
     /// Ventana principal: menú lateral + panel central donde se instancia el
-    /// UserControl seleccionado (Caja, Productos, Historial).
+    /// UserControl seleccionado (Caja, Historial, Gastos, Fiados, Seguridad).
     /// </summary>
     public class FormPrincipal : Form
     {
@@ -16,7 +16,6 @@ namespace CajaRegistradora.Vistas
         private Panel panelHeader = null!;
         private Panel panelContenedor = null!;
         private Button btnCaja = null!;
-        private Button btnProductos = null!;
         private Button btnHistorial = null!;
         private Button btnGastos = null!;
         private Button btnFiados = null!;
@@ -28,7 +27,6 @@ namespace CajaRegistradora.Vistas
         private PictureBox picLogo = null!;
 
         private UcCaja? _vistaCaja;
-        private UcProductos? _vistaProductos;
         private UcHistorial? _vistaHistorial;
         private UcGastos? _vistaGastos;
         private UcFiados? _vistaFiados;
@@ -102,15 +100,12 @@ namespace CajaRegistradora.Vistas
 
             // --- Menú lateral ---
             btnCaja = CrearBotonMenu("Caja / Ventas");
-            btnProductos = CrearBotonMenu("Productos");
-            btnProductos.Visible = false;
             btnHistorial = CrearBotonMenu("Historial Ventas");
             btnGastos = CrearBotonMenu("Gastos Operativos");
             btnFiados = CrearBotonMenu("Fiadores");
             btnSeguridad = CrearBotonMenu("Cambiar Contraseña");
 
             btnCaja.Click += (_, _) => MostrarVistaCaja();
-            btnProductos.Click += (_, _) => MostrarVistaProductos();
             btnHistorial.Click += (_, _) => MostrarVistaHistorial();
             btnGastos.Click += (_, _) => MostrarVistaGastos();
             btnFiados.Click += (_, _) => MostrarVistaFiados();
@@ -149,7 +144,6 @@ namespace CajaRegistradora.Vistas
 
             // Agregar al menú
             panelMenu.Controls.Add(btnCaja);
-            panelMenu.Controls.Add(btnProductos);
             panelMenu.Controls.Add(btnHistorial);
             panelMenu.Controls.Add(btnGastos);
             panelMenu.Controls.Add(btnFiados);
@@ -203,11 +197,6 @@ namespace CajaRegistradora.Vistas
             btnCaja.Top = btnTop;
             btnCaja.Width = panelMenu.Width;
             btnCaja.Height = 48;
-
-            btnProductos.Left = 0;
-            btnProductos.Top = btnTop + 48;
-            btnProductos.Width = panelMenu.Width;
-            btnProductos.Height = 48;
 
             btnHistorial.Left = 0;
             btnHistorial.Top = btnCaja.Bottom + 8;
@@ -276,7 +265,6 @@ namespace CajaRegistradora.Vistas
         private void OcultarVistas()
         {
             _vistaCaja?.Hide();
-            _vistaProductos?.Hide();
             _vistaHistorial?.Hide();
             _vistaGastos?.Hide();
             _vistaFiados?.Hide();
@@ -286,7 +274,7 @@ namespace CajaRegistradora.Vistas
         private void ResaltarBoton(Button activo)
         {
             _botonActivo = activo;
-            foreach (var b in new[] { btnCaja, btnProductos, btnHistorial, btnGastos, btnFiados, btnSeguridad })
+            foreach (var b in new[] { btnCaja, btnHistorial, btnGastos, btnFiados, btnSeguridad })
             {
                 bool esActivo = ReferenceEquals(b, activo);
                 b.BackColor = esActivo ? EstiloUI.HoverOscuro : EstiloUI.FondoOscuro;
@@ -306,20 +294,6 @@ namespace CajaRegistradora.Vistas
             _vistaCaja.Show();
             _vistaCaja.Actualizar();
             ResaltarBoton(btnCaja);
-        }
-
-        private void MostrarVistaProductos()
-        {
-            if (_vistaProductos == null)
-            {
-                _vistaProductos = new UcProductos { Dock = DockStyle.Fill };
-                panelContenedor.Controls.Add(_vistaProductos);
-            }
-            OcultarVistas();
-            _vistaProductos.BringToFront();
-            _vistaProductos.Show();
-            _vistaProductos.Actualizar();
-            ResaltarBoton(btnProductos);
         }
 
         private void MostrarVistaHistorial()

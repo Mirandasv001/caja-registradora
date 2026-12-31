@@ -146,8 +146,8 @@ namespace CajaRegistradora.Controles
             lblInstruccion = new Label
             {
                 Text = "Doble clic para agregar al carrito  •  Selecciona una fila para editar o eliminar",
-                Font = new Font(EstiloUI.FuenteBase, 8.8f, FontStyle.Regular),
-                ForeColor = Color.FromArgb(0x64, 0x74, 0x8B),
+                Font = new Font(EstiloUI.FuenteBase, 7.6f, FontStyle.Regular),
+                ForeColor = Color.FromArgb(0x94, 0xA3, 0xB8),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft
             };
@@ -472,20 +472,20 @@ namespace CajaRegistradora.Controles
             txtBuscar.Location = new Point(pad, 74);
             txtBuscar.Size = new Size(anchoInternoIzq, 28);
 
-            int btnAccionAlto = 36;
+            int btnAccionAlto = 34;
             int btnAccionGap = 10;
             int btnAccionTop = panelProductos.ClientSize.Height - pad - btnAccionAlto;
-            int lblInstTop = btnAccionTop - 24;
-            int lineFooterTop = lblInstTop - 8;
+            int lblInstTop = btnAccionTop - 17;
+            int lineFooterTop = lblInstTop - 4;
 
             dgvProductos.Location = new Point(pad, 108);
-            dgvProductos.Size = new Size(anchoInternoIzq, Math.Max(120, lineFooterTop - 108 - 8));
+            dgvProductos.Size = new Size(anchoInternoIzq, Math.Max(120, lineFooterTop - 108 - 6));
 
             lineProductosFooter.Location = new Point(pad, lineFooterTop);
             lineProductosFooter.Size = new Size(anchoInternoIzq, 1);
 
             lblInstruccion.Location = new Point(pad, lblInstTop);
-            lblInstruccion.Size = new Size(anchoInternoIzq, 20);
+            lblInstruccion.Size = new Size(anchoInternoIzq, 15);
 
             int wAgregar = 162;
             int wEditar = 104;
@@ -724,30 +724,38 @@ namespace CajaRegistradora.Controles
             bool esColStock = dgvProductos.Columns[e.ColumnIndex].Name == "Stock";
             if (stock <= 0)
             {
+                e.CellStyle!.BackColor = Color.FromArgb(0xFE, 0xE2, 0xE2);
+                e.CellStyle.SelectionBackColor = Color.FromArgb(0xFE, 0xE2, 0xE2);
                 if (esColStock)
                 {
-                    e.CellStyle!.BackColor = Color.FromArgb(0xFE, 0xF2, 0xF2);
                     e.CellStyle.ForeColor = Color.FromArgb(0xB9, 0x1C, 0x1C);
-                    e.CellStyle.SelectionBackColor = Color.FromArgb(0xFE, 0xE2, 0xE2);
-                    e.CellStyle.SelectionForeColor = Color.FromArgb(0x99, 0x1B, 0x1B);
+                    e.CellStyle.SelectionForeColor = Color.FromArgb(0xB9, 0x1C, 0x1C);
                     e.CellStyle.Font = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Bold);
                     e.Value = "Agotado";
                     e.FormattingApplied = true;
                 }
                 else
                 {
-                    e.CellStyle!.ForeColor = Color.FromArgb(0x94, 0xA3, 0xB8);
+                    e.CellStyle.ForeColor = Color.FromArgb(0x99, 0x1B, 0x1B);
+                    e.CellStyle.SelectionForeColor = Color.FromArgb(0x99, 0x1B, 0x1B);
                 }
             }
-            else if (stock <= 5 && esColStock)
+            else if (stock <= 5)
             {
-                e.CellStyle!.BackColor = Color.FromArgb(0xFF, 0xF7, 0xED);
-                e.CellStyle.ForeColor = Color.FromArgb(0xC2, 0x41, 0x0C);
-                e.CellStyle.SelectionBackColor = Color.FromArgb(0xFF, 0xED, 0xD5);
-                e.CellStyle.SelectionForeColor = Color.FromArgb(0x9A, 0x34, 0x12);
-                e.CellStyle.Font = new Font(EstiloUI.FuenteBase, 9f, FontStyle.Bold);
-                e.Value = $"{stock}  •  Bajo";
-                e.FormattingApplied = true;
+                e.CellStyle!.BackColor = Color.FromArgb(0xFE, 0xF9, 0xC3);
+                e.CellStyle.SelectionBackColor = Color.FromArgb(0xFE, 0xF9, 0xC3);
+                if (esColStock)
+                {
+                    e.CellStyle.ForeColor = Color.FromArgb(0x71, 0x3F, 0x12);
+                    e.CellStyle.SelectionForeColor = Color.FromArgb(0x71, 0x3F, 0x12);
+                    e.Value = stock.ToString(CultureInfo.InvariantCulture);
+                    e.FormattingApplied = true;
+                }
+                else
+                {
+                    e.CellStyle.ForeColor = Color.FromArgb(0x71, 0x3F, 0x12);
+                    e.CellStyle.SelectionForeColor = Color.FromArgb(0x71, 0x3F, 0x12);
+                }
             }
         }
 
@@ -1355,13 +1363,14 @@ namespace CajaRegistradora.Controles
                     {
                         cmdFiado.Transaction = transaccion;
                         cmdFiado.CommandText = @"
-                            INSERT INTO Fiados (Cliente, Fecha, Total, Detalle, Pagado)
-                            VALUES ($cliente, $fecha, $total, $detalle, 0);
+                            INSERT INTO Fiados (Cliente, Fecha, Total, Detalle, Pagado, Agregado)
+                            VALUES ($cliente, $fecha, $total, $detalle, 0, $agregado);
                             SELECT last_insert_rowid();";
                         cmdFiado.Parameters.AddWithValue("$cliente", nombreCliente.Trim());
                         cmdFiado.Parameters.AddWithValue("$fecha", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
                         cmdFiado.Parameters.AddWithValue("$total", total);
                         cmdFiado.Parameters.AddWithValue("$detalle", detalleTexto);
+                        cmdFiado.Parameters.AddWithValue("$agregado", agregado);
                         fiadoId = (long)cmdFiado.ExecuteScalar()!;
                     }
 
@@ -1537,13 +1546,14 @@ namespace CajaRegistradora.Controles
                     using var cmdVenta = conexion.CreateCommand();
                     cmdVenta.Transaction = transaccion;
                     cmdVenta.CommandText = @"
-                        INSERT INTO Ventas (Fecha, Total, MontoRecibido, Vuelto)
-                        VALUES ($fecha, $total, $monto, $vuelto);
+                        INSERT INTO Ventas (Fecha, Total, MontoRecibido, Vuelto, Agregado)
+                        VALUES ($fecha, $total, $monto, $vuelto, $agregado);
                         SELECT last_insert_rowid();";
-                    cmdVenta.Parameters.AddWithValue("$fecha", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                    cmdVenta.Parameters.AddWithValue("$fecha", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
                     cmdVenta.Parameters.AddWithValue("$total", total);
                     cmdVenta.Parameters.AddWithValue("$monto", pagacon);
                     cmdVenta.Parameters.AddWithValue("$vuelto", vuelto);
+                    cmdVenta.Parameters.AddWithValue("$agregado", agregado);
                     long ventaId = (long)cmdVenta.ExecuteScalar()!;
 
                     foreach (var linea in lineasAVender)

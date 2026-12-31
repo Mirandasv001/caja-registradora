@@ -203,7 +203,7 @@ namespace CajaRegistradora.Controles
             _tarjetasKpi[0] = CrearTarjetaKpi("VENDIDO HOY", Color.FromArgb(0x16, 0xA3, 0x4A), out lblKpiHoyValor, out lblKpiHoySub);
             _tarjetasKpi[1] = CrearTarjetaKpi("VENTAS DEL RANGO", Color.FromArgb(0x1E, 0x29, 0x3B), out lblKpiRangoValor, out lblKpiRangoSub);
             _tarjetasKpi[2] = CrearTarjetaKpi("PROMEDIO DE VENTA", Color.FromArgb(0x25, 0x63, 0xEB), out lblKpiTicketValor, out lblKpiTicketSub);
-            _tarjetasKpi[3] = CrearTarjetaKpi("EFECTIVO EN CAJA", Color.FromArgb(0x0F, 0x76, 0x6E), out lblKpiEfectivoValor, out lblKpiEfectivoSub);
+            _tarjetasKpi[3] = CrearTarjetaKpi("EFECTIVO DEL RANGO", Color.FromArgb(0x0F, 0x76, 0x6E), out lblKpiEfectivoValor, out lblKpiEfectivoSub);
             foreach (var tarjeta in _tarjetasKpi)
                 panelKpis.Controls.Add(tarjeta);
 
@@ -913,6 +913,30 @@ namespace CajaRegistradora.Controles
                     }
                 }
 
+                using (var cmdAgrExport = conexion.CreateCommand())
+                {
+                    cmdAgrExport.CommandText = @"
+                        SELECT Id, strftime('%d/%m/%Y %H:%M', Fecha) AS Fecha, Agregado
+                        FROM Ventas
+                        WHERE Fecha >= $desde AND Fecha <= $hasta AND IFNULL(Agregado, 0) > 0
+                        ORDER BY Fecha DESC, Id DESC;";
+                    cmdAgrExport.Parameters.AddWithValue("$desde", desde);
+                    cmdAgrExport.Parameters.AddWithValue("$hasta", hasta);
+                    using var lectorAgr = cmdAgrExport.ExecuteReader();
+                    while (lectorAgr.Read())
+                    {
+                        decimal montoAgr = lectorAgr.GetDecimal(2);
+                        filasExport.Add(new ExportadorExcel.FilaVentaExport(
+                            VentaId: lectorAgr.GetInt64(0),
+                            Fecha: lectorAgr.IsDBNull(1) ? "" : lectorAgr.GetString(1),
+                            Codigo: "—",
+                            Producto: "Envase / Agregado",
+                            Cantidad: 1,
+                            PrecioUnitario: montoAgr,
+                            Subtotal: montoAgr));
+                    }
+                }
+
                 string periodo = $"{dtpDesde.Value:dd/MM/yyyy} al {dtpHasta.Value:dd/MM/yyyy}";
                 ExportadorExcel.ExportarVentas(dialogo.FileName, periodo, cantidadVentas, totalVendido, filasExport);
 
@@ -1045,6 +1069,13 @@ namespace CajaRegistradora.Controles
 
                 try
                 {
+                    using (var cmdFiados = conexion.CreateCommand())
+                    {
+                        cmdFiados.Transaction = transaccion;
+                        cmdFiados.CommandText = "UPDATE Fiados SET VentaId = NULL WHERE VentaId IS NOT NULL;";
+                        cmdFiados.ExecuteNonQuery();
+                    }
+
                     using (var cmdDetalle = conexion.CreateCommand())
                     {
                         cmdDetalle.Transaction = transaccion;
@@ -1139,6 +1170,14 @@ namespace CajaRegistradora.Controles
                         }
                     }
 
+                    using (var cmdFiados = conexion.CreateCommand())
+                    {
+                        cmdFiados.Transaction = transaccion;
+                        cmdFiados.CommandText = "UPDATE Fiados SET VentaId = NULL WHERE VentaId = $ventaId;";
+                        cmdFiados.Parameters.AddWithValue("$ventaId", ventaId);
+                        cmdFiados.ExecuteNonQuery();
+                    }
+
                     using (var cmdDetalle = conexion.CreateCommand())
                     {
                         cmdDetalle.Transaction = transaccion;
@@ -1184,110 +1223,139 @@ namespace CajaRegistradora.Controles
                 return;
             }
 
-            long ventaId = Convert.ToInt64(fila.Cells["Id"].Value);
-            string fecha = fila.Cells["Fecha"].Value?.ToString() ?? "";
-
-            using var conexion = ConexionDB.ObtenerConexion();
-            using var comando = conexion.CreateCommand();
-            comando.CommandText = @"
-                SELECT p.Codigo   AS Código,
-                       p.Nombre   AS Producto,
-                       dv.Cantidad AS Cantidad,
-                       dv.PrecioUnitario AS 'P. Unitario',
-                       dv.Subtotal AS Subtotal
-                FROM DetalleVentas dv
-                JOIN Productos p ON p.Id = dv.ProductoId
-                WHERE dv.VentaId = $ventaId
-                ORDER BY p.Nombre;";
-            comando.Parameters.AddWithValue("$ventaId", ventaId);
-
-            var tabla = new DataTable();
-            using (var lector = comando.ExecuteReader())
-                tabla.Load(lector);
-
-            var frmDetalle = new Form
+            try
             {
-                Text = $"Detalle de Venta — {fecha}",
-                Size = new Size(600, 420),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                BackColor = EstiloUI.FondoClaro
-            };
+                long ventaId = Convert.ToInt64(fila.Cells["Id"].Value);
+                string fecha = fila.Cells["Fecha"].Value?.ToString() ?? "";
+                decimal totalVenta = Convert.ToDecimal(fila.Cells["Total"].Value);
+                decimal agregado = 0m;
 
-            var dgv = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                AllowUserToAddRows = false,
-                AllowUserToDeleteRows = false,
-                AllowUserToResizeRows = false,
-                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-                ReadOnly = true,
-                DataSource = tabla
-            };
-            EstiloUI.EstilizarTablaModerna(dgv);
-            if (dgv.Columns.Contains("Cantidad"))
-            {
-                dgv.Columns["Cantidad"]!.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-                dgv.Columns["Cantidad"]!.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                var tabla = new DataTable();
+                using (var conexion = ConexionDB.ObtenerConexion())
+                {
+                    using (var cmdAgr = conexion.CreateCommand())
+                    {
+                        cmdAgr.CommandText = "SELECT IFNULL(Agregado, 0) FROM Ventas WHERE Id = $ventaId;";
+                        cmdAgr.Parameters.AddWithValue("$ventaId", ventaId);
+                        object? resAgr = cmdAgr.ExecuteScalar();
+                        if (resAgr != null && resAgr != DBNull.Value)
+                            agregado = Convert.ToDecimal(resAgr);
+                    }
+
+                    using var comando = conexion.CreateCommand();
+                    comando.CommandText = @"
+                        SELECT p.Codigo   AS Código,
+                               p.Nombre   AS Producto,
+                               dv.Cantidad AS Cantidad,
+                               dv.PrecioUnitario AS 'P. Unitario',
+                               dv.Subtotal AS Subtotal
+                        FROM DetalleVentas dv
+                        JOIN Productos p ON p.Id = dv.ProductoId
+                        WHERE dv.VentaId = $ventaId
+                        ORDER BY p.Nombre;";
+                    comando.Parameters.AddWithValue("$ventaId", ventaId);
+
+                    using var lector = comando.ExecuteReader();
+                    tabla.Load(lector);
+                }
+
+                if (agregado > 0m)
+                {
+                    var filaAgr = tabla.NewRow();
+                    filaAgr["Código"] = "—";
+                    filaAgr["Producto"] = "Envase / Agregado";
+                    filaAgr["Cantidad"] = 1;
+                    filaAgr["P. Unitario"] = agregado;
+                    filaAgr["Subtotal"] = agregado;
+                    tabla.Rows.Add(filaAgr);
+                }
+
+                using var frmDetalle = new Form
+                {
+                    Text = $"Detalle de Venta — {fecha}",
+                    Size = new Size(600, 420),
+                    StartPosition = FormStartPosition.CenterParent,
+                    FormBorderStyle = FormBorderStyle.FixedDialog,
+                    MaximizeBox = false,
+                    MinimizeBox = false,
+                    BackColor = EstiloUI.FondoClaro
+                };
+
+                var dgv = new DataGridView
+                {
+                    Dock = DockStyle.Fill,
+                    AllowUserToAddRows = false,
+                    AllowUserToDeleteRows = false,
+                    AllowUserToResizeRows = false,
+                    AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                    ReadOnly = true,
+                    DataSource = tabla
+                };
+                EstiloUI.EstilizarTablaModerna(dgv);
+                if (dgv.Columns.Contains("Cantidad"))
+                {
+                    dgv.Columns["Cantidad"]!.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                    dgv.Columns["Cantidad"]!.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                }
+                if (dgv.Columns.Contains("P. Unitario"))
+                {
+                    dgv.Columns["P. Unitario"]!.DefaultCellStyle.Format = "C2";
+                    dgv.Columns["P. Unitario"]!.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                    dgv.Columns["P. Unitario"]!.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+                }
+                if (dgv.Columns.Contains("Subtotal"))
+                {
+                    dgv.Columns["Subtotal"]!.DefaultCellStyle.Format = "C2";
+                    dgv.Columns["Subtotal"]!.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                    dgv.Columns["Subtotal"]!.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+                }
+
+                var panelPieDetalle = new Panel
+                {
+                    Dock = DockStyle.Bottom,
+                    Height = 52,
+                    BackColor = EstiloUI.Blanco,
+                    Padding = new Padding(12, 8, 12, 8)
+                };
+
+                var lblTotal = new Label
+                {
+                    Dock = DockStyle.Left,
+                    Width = 360,
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    Font = EstiloUI.Subtitulo(),
+                    ForeColor = EstiloUI.FondoOscuro,
+                    Text = $"Total de la venta: {totalVenta.ToString("C2", new CultureInfo("es-MX"))}"
+                };
+
+                var btnCerrar = new Button
+                {
+                    Text = "Cerrar",
+                    DialogResult = DialogResult.OK,
+                    Dock = DockStyle.Right,
+                    Width = 96,
+                    Cursor = Cursors.Hand,
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = EstiloUI.FondoOscuro,
+                    ForeColor = EstiloUI.Blanco,
+                    Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
+                };
+                btnCerrar.FlatAppearance.BorderSize = 0;
+
+                panelPieDetalle.Controls.Add(lblTotal);
+                panelPieDetalle.Controls.Add(btnCerrar);
+
+                frmDetalle.Controls.Add(dgv);
+                frmDetalle.Controls.Add(panelPieDetalle);
+                frmDetalle.AcceptButton = btnCerrar;
+                frmDetalle.CancelButton = btnCerrar;
+                frmDetalle.ShowDialog(this);
             }
-            if (dgv.Columns.Contains("P. Unitario"))
+            catch (Exception ex)
             {
-                dgv.Columns["P. Unitario"]!.DefaultCellStyle.Format = "C2";
-                dgv.Columns["P. Unitario"]!.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                dgv.Columns["P. Unitario"]!.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+                MessageBox.Show("Error al cargar el detalle de la venta: " + ex.Message, "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-            if (dgv.Columns.Contains("Subtotal"))
-            {
-                dgv.Columns["Subtotal"]!.DefaultCellStyle.Format = "C2";
-                dgv.Columns["Subtotal"]!.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                dgv.Columns["Subtotal"]!.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
-            }
-
-            var panelPieDetalle = new Panel
-            {
-                Dock = DockStyle.Bottom,
-                Height = 52,
-                BackColor = EstiloUI.Blanco,
-                Padding = new Padding(12, 8, 12, 8)
-            };
-
-            var lblTotal = new Label
-            {
-                Dock = DockStyle.Left,
-                Width = 360,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Font = EstiloUI.Subtitulo(),
-                ForeColor = EstiloUI.FondoOscuro
-            };
-            decimal totalDetalle = 0;
-            foreach (DataRow filaDet in tabla.Rows)
-                totalDetalle += Convert.ToDecimal(filaDet["Subtotal"]);
-            lblTotal.Text = $"Total de la venta: {totalDetalle.ToString("C2", new CultureInfo("es-MX"))}";
-
-            var btnCerrar = new Button
-            {
-                Text = "Cerrar",
-                DialogResult = DialogResult.OK,
-                Dock = DockStyle.Right,
-                Width = 96,
-                Cursor = Cursors.Hand,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = EstiloUI.FondoOscuro,
-                ForeColor = EstiloUI.Blanco,
-                Font = new Font(EstiloUI.FuenteBase, 9.5f, FontStyle.Bold)
-            };
-            btnCerrar.FlatAppearance.BorderSize = 0;
-
-            panelPieDetalle.Controls.Add(lblTotal);
-            panelPieDetalle.Controls.Add(btnCerrar);
-
-            frmDetalle.Controls.Add(dgv);
-            frmDetalle.Controls.Add(panelPieDetalle);
-            frmDetalle.AcceptButton = btnCerrar;
-            frmDetalle.CancelButton = btnCerrar;
-            frmDetalle.ShowDialog(this);
         }
     }
 }

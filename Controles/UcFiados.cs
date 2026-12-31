@@ -504,18 +504,30 @@ namespace CajaRegistradora.Controles
 
                 try
                 {
+                    decimal agregadoFiado = 0m;
+                    using (var cmdAgr = conexion.CreateCommand())
+                    {
+                        cmdAgr.Transaction = transaccion;
+                        cmdAgr.CommandText = "SELECT IFNULL(Agregado, 0) FROM Fiados WHERE Id = $fiadoId;";
+                        cmdAgr.Parameters.AddWithValue("$fiadoId", fiadoId);
+                        object? resAgr = cmdAgr.ExecuteScalar();
+                        if (resAgr != null && resAgr != DBNull.Value)
+                            agregadoFiado = Convert.ToDecimal(resAgr);
+                    }
+
                     // 1. Registrar la venta en el historial general
                     long ventaId;
                     using (var cmdVenta = conexion.CreateCommand())
                     {
                         cmdVenta.Transaction = transaccion;
                         cmdVenta.CommandText = @"
-                            INSERT INTO Ventas (Fecha, Total, MontoRecibido, Vuelto)
-                            VALUES ($fecha, $total, $monto, 0);
+                            INSERT INTO Ventas (Fecha, Total, MontoRecibido, Vuelto, Agregado)
+                            VALUES ($fecha, $total, $monto, 0, $agregado);
                             SELECT last_insert_rowid();";
                         cmdVenta.Parameters.AddWithValue("$fecha", ahora);
                         cmdVenta.Parameters.AddWithValue("$total", total);
                         cmdVenta.Parameters.AddWithValue("$monto", total);
+                        cmdVenta.Parameters.AddWithValue("$agregado", agregadoFiado);
                         ventaId = (long)cmdVenta.ExecuteScalar()!;
                     }
 
@@ -581,30 +593,55 @@ namespace CajaRegistradora.Controles
                 return;
             }
 
-            long fiadoId = Convert.ToInt64(fila.Cells["Id"].Value);
-            string cliente = fila.Cells["Cliente"].Value?.ToString() ?? "";
-            string fecha = fila.Cells["Fecha"].Value?.ToString() ?? "";
-            decimal totalFiado = Convert.ToDecimal(fila.Cells["Total"].Value);
+            try
+            {
+                long fiadoId = Convert.ToInt64(fila.Cells["Id"].Value);
+                string cliente = fila.Cells["Cliente"].Value?.ToString() ?? "";
+                string fecha = fila.Cells["Fecha"].Value?.ToString() ?? "";
+                decimal totalFiado = Convert.ToDecimal(fila.Cells["Total"].Value);
+                decimal agregado = 0m;
 
-            using var conexion = ConexionDB.ObtenerConexion();
-            using var cmd = conexion.CreateCommand();
-            cmd.CommandText = @"
-                SELECT p.Codigo        AS Código,
-                       p.Nombre        AS Producto,
-                       df.Cantidad     AS Cantidad,
-                       df.PrecioUnitario AS 'P. Unitario',
-                       df.Subtotal     AS Subtotal
-                FROM DetalleFiados df
-                JOIN Productos p ON p.Id = df.ProductoId
-                WHERE df.FiadoId = $fiadoId
-                ORDER BY p.Nombre;";
-            cmd.Parameters.AddWithValue("$fiadoId", fiadoId);
+                var tabla = new DataTable();
+                using (var conexion = ConexionDB.ObtenerConexion())
+                {
+                    using (var cmdAgr = conexion.CreateCommand())
+                    {
+                        cmdAgr.CommandText = "SELECT IFNULL(Agregado, 0) FROM Fiados WHERE Id = $fiadoId;";
+                        cmdAgr.Parameters.AddWithValue("$fiadoId", fiadoId);
+                        object? resAgr = cmdAgr.ExecuteScalar();
+                        if (resAgr != null && resAgr != DBNull.Value)
+                            agregado = Convert.ToDecimal(resAgr);
+                    }
 
-            var tabla = new DataTable();
-            using (var lector = cmd.ExecuteReader())
-                tabla.Load(lector);
+                    using var cmd = conexion.CreateCommand();
+                    cmd.CommandText = @"
+                        SELECT p.Codigo        AS Código,
+                               p.Nombre        AS Producto,
+                               df.Cantidad     AS Cantidad,
+                               df.PrecioUnitario AS 'P. Unitario',
+                               df.Subtotal     AS Subtotal
+                        FROM DetalleFiados df
+                        JOIN Productos p ON p.Id = df.ProductoId
+                        WHERE df.FiadoId = $fiadoId
+                        ORDER BY p.Nombre;";
+                    cmd.Parameters.AddWithValue("$fiadoId", fiadoId);
 
-            using var frmDetalle = new Form
+                    using var lector = cmd.ExecuteReader();
+                    tabla.Load(lector);
+                }
+
+                if (agregado > 0m)
+                {
+                    var filaAgr = tabla.NewRow();
+                    filaAgr["Código"] = "—";
+                    filaAgr["Producto"] = "Envase / Agregado";
+                    filaAgr["Cantidad"] = 1;
+                    filaAgr["P. Unitario"] = agregado;
+                    filaAgr["Subtotal"] = agregado;
+                    tabla.Rows.Add(filaAgr);
+                }
+
+                using var frmDetalle = new Form
             {
                 Text = $"Detalle de Fiado — {cliente} ({fecha})",
                 Size = new Size(600, 420),
@@ -681,9 +718,15 @@ namespace CajaRegistradora.Controles
 
             frmDetalle.Controls.Add(dgv);
             frmDetalle.Controls.Add(panelPieDet);
-            frmDetalle.AcceptButton = btnCerrar;
-            frmDetalle.CancelButton = btnCerrar;
-            frmDetalle.ShowDialog(this);
+                frmDetalle.AcceptButton = btnCerrar;
+                frmDetalle.CancelButton = btnCerrar;
+                frmDetalle.ShowDialog(this);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error al cargar el detalle del fiado: " + ex.Message, "Caja Registradora",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void BtnEliminar_Click(object? sender, EventArgs e)
